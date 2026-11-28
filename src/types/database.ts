@@ -62,10 +62,10 @@ export type Database = {
       vendors: Table<VendorRow, Omit<VendorRow, 'id'> & Partial<Pick<VendorRow, 'id'>>, Partial<Omit<VendorRow, 'id'>>>
       vendor_slots: Table<VendorSlotRow, Omit<VendorSlotRow, 'id' | 'guest_count'> & Partial<Pick<VendorSlotRow, 'id' | 'guest_count'>>, never>
       quotations: Table<QuotationRow, Omit<QuotationRow, 'id' | 'status' | 'total_paise' | 'per_plate_paise' | 'overtime_hour_paise' | 'menu' | 'inclusions' | 'exclusions' | 'pdf_path' | 'line_items' | 'created_at'> & Partial<Pick<QuotationRow, 'id' | 'status' | 'total_paise' | 'per_plate_paise' | 'overtime_hour_paise' | 'menu' | 'inclusions' | 'exclusions' | 'pdf_path' | 'line_items' | 'created_at'>>, never>
-      awards: Table<AwardRow, Omit<AwardRow, 'id' | 'expected_arrival_at' | 'selected_at'> & Partial<Pick<AwardRow, 'id' | 'expected_arrival_at' | 'selected_at'>>, never>
-      timeline_events: Table<TimelineEventRow, Omit<TimelineEventRow, 'id' | 'status' | 'actual_at' | 'notes'> & Partial<Pick<TimelineEventRow, 'id' | 'status' | 'actual_at' | 'notes'>>, never>
+      awards: Table<AwardRow, Omit<AwardRow, 'id' | 'expected_arrival_at' | 'selected_at'> & Partial<Pick<AwardRow, 'id' | 'expected_arrival_at' | 'selected_at'>>, Partial<Pick<AwardRow, 'expected_arrival_at'>>>
+      timeline_events: Table<TimelineEventRow, Omit<TimelineEventRow, 'id' | 'status' | 'actual_at' | 'notes'> & Partial<Pick<TimelineEventRow, 'id' | 'status' | 'actual_at' | 'notes'>>, Partial<Pick<TimelineEventRow, 'title' | 'location' | 'scheduled_at' | 'owner_id' | 'status' | 'actual_at' | 'notes'>>>
       checkins: Table<CheckinRow, Omit<CheckinRow, 'id' | 'arrived_at'> & Partial<Pick<CheckinRow, 'id' | 'arrived_at'>>, never>
-      incidents: Table<IncidentRow, Omit<IncidentRow, 'id' | 'award_id' | 'status' | 'created_at' | 'resolved_at' | 'resolution'> & Partial<Pick<IncidentRow, 'id' | 'award_id' | 'status' | 'created_at' | 'resolved_at' | 'resolution'>>, never>
+      incidents: Table<IncidentRow, Omit<IncidentRow, 'id' | 'award_id' | 'status' | 'created_at' | 'resolved_at' | 'resolution'> & Partial<Pick<IncidentRow, 'id' | 'award_id' | 'status' | 'created_at' | 'resolved_at' | 'resolution'>>, Partial<Pick<IncidentRow, 'title' | 'detail' | 'priority' | 'status' | 'owner_id' | 'resolved_at' | 'resolution'>>>
       guests: Table<GuestRow, Omit<GuestRow, 'id' | 'phone' | 'email' | 'party_size' | 'rsvp' | 'attending_count' | 'side' | 'meal_preference' | 'notes' | 'token_hash'> & Partial<Pick<GuestRow, 'id' | 'phone' | 'email' | 'party_size' | 'rsvp' | 'attending_count' | 'side' | 'meal_preference' | 'notes' | 'token_hash'>>, never>
       extras: Table<ExtraRow, Omit<ExtraRow, 'id' | 'award_id' | 'status' | 'approved_at' | 'created_at'> & Partial<Pick<ExtraRow, 'id' | 'award_id' | 'status' | 'approved_at' | 'created_at'>>, never>
       invoices: Table<InvoiceRow, Omit<InvoiceRow, 'id' | 'billed_extra_paise' | 'status' | 'pdf_path' | 'approved_at'> & Partial<Pick<InvoiceRow, 'id' | 'billed_extra_paise' | 'status' | 'pdf_path' | 'approved_at'>>, never>
@@ -82,6 +82,10 @@ export type Database = {
       sign_agreement: { Args: { p_token: string; p_signer_name: string; p_consent: boolean }; Returns: Json }
       confirm_wedding: { Args: { p_wedding_id: UUID; p_input: Json }; Returns: Json }
       complete_wedding: { Args: { p_wedding_id: UUID }; Returns: WeddingRow }
+      create_slot: { Args: { p_wedding_id: UUID; p_input: Json }; Returns: VendorSlotRow }
+      save_quotation: { Args: { p_wedding_id: UUID; p_slot_id: UUID; p_input: Json }; Returns: QuotationRow }
+      select_quotation: { Args: { p_wedding_id: UUID; p_slot_id: UUID; p_quote_id: UUID }; Returns: AwardRow }
+      check_in_vendor: { Args: { p_wedding_id: UUID; p_award_id: UUID }; Returns: CheckinRow }
     }
     Enums: Record<string, never>
     CompositeTypes: Record<string, never>
