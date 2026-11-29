@@ -39,10 +39,10 @@ export default function LoginPage() {
               alt="Seven Knot"
               className="h-20 w-auto rounded-2xl bg-[#FAF9F7] p-2.5 shadow-xs"
             />
-            <p className="font-caps pt-3 text-sm tracking-[0.22em] text-[#6F4E37] uppercase">
+            <p className="font-sans pt-3 text-[13px] font-medium tracking-[0.1em] text-[#6F4E37]">
               The Royal Knot
             </p>
-            <h2 className="font-editorial text-2xl font-semibold text-[#29211C]">
+            <h2 className="font-editorial text-2xl font-normal text-[#29211C]">
               Every celebration, thoughtfully orchestrated.
             </h2>
           </div>
@@ -62,19 +62,19 @@ export default function LoginPage() {
           <div className="mb-4 flex items-center gap-3 md:hidden">
             <img src="/assets/seven-knot-logo.png" alt="Seven Knot" className="h-12 w-auto" />
             <div>
-              <div className="font-caps text-xs tracking-[0.2em] text-[#6F4E37] uppercase">
+              <div className="font-sans text-[12px] font-medium tracking-[0.1em] text-[#6F4E37]">
                 The Royal Knot
               </div>
-              <div className="font-editorial text-lg font-semibold text-[#29211C]">Seven Knot</div>
+              <div className="font-editorial text-lg font-normal text-[#29211C]">Seven Knot</div>
             </div>
           </div>
 
-          <p className="font-caps text-sm tracking-[0.2em] text-[#6F4E37] uppercase">
+          <p className="font-sans text-[12px] font-medium tracking-[0.1em] text-[#6F4E37]">
             Staff Workspace
           </p>
-          <h1 className="mt-1 font-editorial text-3xl font-semibold text-[#29211C]">Welcome back</h1>
-          <p className="mt-1.5 text-sm text-[#615349]">
-            Sign in with your Seven Knot agency credentials to manage weddings, vendors, guests, and finances.
+          <h1 className="mt-1 font-editorial text-3xl font-normal text-[#29211C]">Welcome back</h1>
+          <p className="mt-1.5 text-sm leading-relaxed text-[#615349]">
+            Sign in with your agency credentials to manage weddings, vendors and finances.
           </p>
 
           <div className="mt-6 space-y-4">

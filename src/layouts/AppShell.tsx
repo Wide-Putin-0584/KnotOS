@@ -132,10 +132,10 @@ export default function AppShell() {
             />
             {!collapsed && (
               <div className="min-w-0">
-                <div className="font-caps text-[13px] tracking-[0.2em] text-[#615349] uppercase">
+                <div className="font-sans text-[12px] font-medium tracking-[0.1em] text-[#615349]">
                   The Royal Knot
                 </div>
-                <div className="text-[11px] font-medium text-[#6F4E37]">Agency Studio</div>
+                <div className="text-[11px] font-normal text-[#6F4E37]">Agency Studio</div>
               </div>
             )}
           </Link>

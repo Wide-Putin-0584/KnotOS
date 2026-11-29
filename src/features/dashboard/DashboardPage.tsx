@@ -52,6 +52,35 @@ export default function DashboardPage() {
     void reload()
   }, [reload])
 
+  // Distinct per-wedding card photos mapped by couple name fragment or city.
+  // Any wedding not matching a key falls back to the floral arch.
+  const WEDDING_PHOTOS: Record<string, string> = {
+    'aditi': '/assets/wedding-aditi-rohan.jpg',
+    'rohan': '/assets/wedding-aditi-rohan.jpg',
+    'meera': '/assets/wedding-meera-arjun.jpg',
+    'arjun': '/assets/wedding-meera-arjun.jpg',
+    'tara': '/assets/wedding-tara-kabir.jpg',
+    'kabir': '/assets/wedding-tara-kabir.jpg',
+    'jaipur': '/assets/wedding-aditi-rohan.jpg',
+    'udaipur': '/assets/wedding-meera-arjun.jpg',
+    'delhi': '/assets/wedding-tara-kabir.jpg',
+  }
+
+  function weddingPhoto(coupleName: string, city?: string): string {
+    const haystack = `${coupleName} ${city ?? ''}`.toLowerCase()
+    for (const [key, photo] of Object.entries(WEDDING_PHOTOS)) {
+      if (haystack.includes(key)) return photo
+    }
+    // Cycle through the three photos by couple name hash so each card looks different
+    const hash = Array.from(coupleName).reduce((acc, ch) => acc + ch.charCodeAt(0), 0)
+    const photos = [
+      '/assets/wedding-aditi-rohan.jpg',
+      '/assets/wedding-meera-arjun.jpg',
+      '/assets/wedding-tara-kabir.jpg',
+    ]
+    return photos[hash % 3]
+  }
+
   if (loading) {
     return (
       <div className="space-y-6">
@@ -94,22 +123,18 @@ export default function DashboardPage() {
       {/* SECTION A — HERO BANNER (Page 6 Reference Composition) */}
       <section className="relative overflow-hidden rounded-2xl border border-[#E5E4E2] bg-gradient-to-r from-[#FAF9F7] via-[#F4F1F9]/80 to-[#FAF9F7] shadow-[0_2px_16px_rgba(41,33,28,0.05)]">
         <div className="grid items-stretch md:grid-cols-12">
-          <div className="flex flex-col justify-center px-6 py-6 sm:px-9 sm:py-7 md:col-span-6 lg:col-span-7">
-            <div className="font-caps text-sm tracking-[0.26em] text-[#6F4E37] uppercase">
-              The Royal Knot • Wedding Agency Workspace
+          <div className="flex flex-col justify-center px-6 py-6 sm:px-9 sm:py-8 md:col-span-6 lg:col-span-7">
+            {/* Brand label — DM Sans, medium, comfortable tracking */}
+            <div className="font-sans text-[13px] font-medium tracking-[0.1em] text-[#6F4E37]">
+              The Royal Knot
             </div>
-            <div className="mt-1 flex items-center gap-4">
-              <h1 className="font-display text-5xl tracking-wide text-[#6F4E37] sm:text-6xl">
-                SEVEN KNOT
-              </h1>
-            </div>
-            <div className="mt-2 flex items-center gap-3 text-[#6F4E37]/60">
-              <span className="h-px w-16 bg-[#6F4E37]/35" />
-              <span className="text-xs">&#10022;</span>
-              <span className="h-px w-16 bg-[#6F4E37]/35" />
-            </div>
-            <p className="mt-2.5 max-w-lg text-sm text-[#615349]">
-              Unified wedding pipeline, vendor sourcing, live run-sheet operations, guest RSVPs, and financial reconciliation.
+            {/* Brand heading — Bodoni Moda, elegant title case */}
+            <h1 className="font-editorial mt-1 text-[2.6rem] font-normal leading-tight text-[#6F4E37] sm:text-5xl">
+              Seven Knot
+            </h1>
+            {/* Tagline — clean, single line */}
+            <p className="mt-3 max-w-sm text-sm font-normal leading-relaxed text-[#615349]">
+              Every detail. Every celebration. Beautifully organized.
             </p>
           </div>
 
@@ -194,13 +219,13 @@ export default function DashboardPage() {
                   className="flex flex-col gap-3 rounded-2xl border border-[#E5E4E2] bg-[#FAF9F7] p-3.5 no-underline transition hover:border-[#6F4E37]/45 hover:bg-white sm:flex-row sm:items-center"
                 >
                   <img
-                    src="/assets/wedding-table-photo.jpg"
+                    src={weddingPhoto(w.couple_name, w.city)}
                     alt={w.couple_name}
-                    className="h-24 w-full shrink-0 rounded-xl object-cover sm:h-20 sm:w-36"
+                    className="h-24 w-full shrink-0 rounded-xl object-cover object-center sm:h-20 sm:w-36"
                   />
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="font-editorial text-lg font-semibold text-[#29211C]">
+                      <h3 className="font-editorial text-lg font-medium text-[#29211C]">
                         {w.couple_name}
                       </h3>
                       <Badge tone={statusTone(w.status)}>{w.status}</Badge>
