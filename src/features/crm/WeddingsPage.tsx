@@ -1,7 +1,22 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowUpRight, Plus } from 'lucide-react'
+import { ArrowUpRight, CalendarHeart, MapPin, Plus, Search, Users } from 'lucide-react'
 import { useAuth } from '../../app/AuthProvider'
+import {
+  AlertBanner,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Field,
+  Input,
+  LoadingSkeleton,
+  PageHeader,
+  Select,
+  statusTone,
+  Textarea,
+} from '../../components/ui'
 import { formatDateIST, formatDateTimeIST, fromDatetimeLocalIST } from '../../lib/dates'
 import { AppError } from '../../lib/errors'
 import { formatINR, parseRupeesToPaise } from '../../lib/money'
@@ -98,9 +113,6 @@ export default function WeddingsPage() {
     e.preventDefault()
     setFormError('')
     try {
-      const dateInputs = e.currentTarget.querySelectorAll<HTMLInputElement>('input[type="date"]')
-      const submittedStartDate = dateInputs[0]?.value || startDate
-      const submittedEndDate = dateInputs[1]?.value || endDate
       const parsedGuests = Number(guestCount)
       if (!Number.isSafeInteger(parsedGuests) || parsedGuests <= 0) {
         throw new AppError('VALIDATION', 'Guest count must be a positive whole number.')
@@ -109,7 +121,7 @@ export default function WeddingsPage() {
       if (budgetPaise <= 0) {
         throw new AppError('VALIDATION', 'Estimated budget must be greater than ₹0.')
       }
-      if (!submittedStartDate || !submittedEndDate || submittedEndDate < submittedStartDate) {
+      if (!startDate || !endDate || endDate < startDate) {
         throw new AppError('VALIDATION', 'End date must be on or after start date.')
       }
       if (!plannerId) {
@@ -129,8 +141,8 @@ export default function WeddingsPage() {
         theme: theme.trim(),
         guest_count: parsedGuests,
         budget_paise: budgetPaise,
-        start_date: submittedStartDate,
-        end_date: submittedEndDate,
+        start_date: startDate,
+        end_date: endDate,
         consultation_at: consultationLocal ? fromDatetimeLocalIST(consultationLocal) : null,
         notes: notes.trim(),
         planner_id: plannerId,
@@ -145,216 +157,203 @@ export default function WeddingsPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1>Wedding studio</h1>
-          <p className="text-sm opacity-75">
-            Client enquiries, consultations, agreements, and confirmed celebrations.
-          </p>
-        </div>
-        <button type="button" onClick={() => setFormOpen((open) => !open)}>
-          {formOpen ? 'Close form' : <span className="inline-flex items-center gap-2"><Plus size={16} /> New enquiry</span>}
-        </button>
-      </header>
+      <PageHeader
+        eyebrow="Wedding Portfolio"
+        title="My Weddings"
+        subtitle="Manage client enquiries, consultations, digital agreements, and confirmed celebrations."
+        action={
+          <Button onClick={() => setFormOpen((open) => !open)}>
+            {formOpen ? 'Close form' : <><Plus size={16} /> New enquiry</>}
+          </Button>
+        }
+      />
 
       {formOpen && (
-        <form className="card grid gap-4 sm:grid-cols-2" onSubmit={handleCreate}>
-          <h2 className="col-span-full">New client enquiry</h2>
+        <Card>
+          <form className="grid gap-4 sm:grid-cols-2" onSubmit={handleCreate}>
+            <h2 className="col-span-full font-editorial text-xl font-semibold">New client enquiry</h2>
 
-          <label>
-            Couple names *
-            <input
-              required
-              value={coupleName}
-              onChange={(e) => setCoupleName(e.target.value)}
-              placeholder="e.g. Ananya & Kabir"
-            />
-          </label>
+            <Field label="Couple names *">
+              <Input
+                required
+                value={coupleName}
+                onChange={(e) => setCoupleName(e.target.value)}
+                placeholder="e.g. Ananya & Kabir"
+              />
+            </Field>
 
-          <label>
-            Primary contact name *
-            <input
-              required
-              value={contactName}
-              onChange={(e) => setContactName(e.target.value)}
-              placeholder="e.g. Ananya Sharma"
-            />
-          </label>
+            <Field label="Primary contact name *">
+              <Input
+                required
+                value={contactName}
+                onChange={(e) => setContactName(e.target.value)}
+                placeholder="e.g. Ananya Sharma"
+              />
+            </Field>
 
-          <label>
-            Phone *
-            <input
-              required
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="e.g. 9876543210"
-            />
-          </label>
+            <Field label="Phone *">
+              <Input
+                required
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="e.g. 9876543210"
+              />
+            </Field>
 
-          <label>
-            Email
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="client@example.test"
-            />
-          </label>
+            <Field label="Email">
+              <Input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="client@example.test"
+              />
+            </Field>
 
-          <label>
-            Lead source *
-            <select value={source} onChange={(e) => setSource(e.target.value as EnquiryInput['source'])}>
-              {SOURCE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
-          </label>
+            <Field label="Lead source *">
+              <Select value={source} onChange={(e) => setSource(e.target.value as EnquiryInput['source'])}>
+                {SOURCE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </Select>
+            </Field>
 
-          <label>
-            Service package *
-            <select value={pkg} onChange={(e) => setPkg(e.target.value as Package)}>
-              <option value="full_service">Full service</option>
-              <option value="day_of">Day-of coordination</option>
-            </select>
-          </label>
+            <Field label="Service package *">
+              <Select value={pkg} onChange={(e) => setPkg(e.target.value as Package)}>
+                <option value="full_service">Full service</option>
+                <option value="day_of">Day-of coordination</option>
+              </Select>
+            </Field>
 
-          <label>
-            City *
-            <input
-              required
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-              placeholder="Jaipur or Udaipur"
-            />
-          </label>
+            <Field label="City *">
+              <Input
+                required
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                placeholder="Jaipur or Udaipur"
+              />
+            </Field>
 
-          <label>
-            Venue
-            <input
-              value={venue}
-              onChange={(e) => setVenue(e.target.value)}
-              placeholder="Optional preferred venue"
-            />
-          </label>
+            <Field label="Venue">
+              <Input
+                value={venue}
+                onChange={(e) => setVenue(e.target.value)}
+                placeholder="Optional preferred venue"
+              />
+            </Field>
 
-          <label>
-            Theme / aesthetic *
-            <input
-              required
-              value={theme}
-              onChange={(e) => setTheme(e.target.value)}
-              placeholder="e.g. Royal heritage"
-            />
-          </label>
+            <Field label="Theme / aesthetic *">
+              <Input
+                required
+                value={theme}
+                onChange={(e) => setTheme(e.target.value)}
+                placeholder="e.g. Royal heritage"
+              />
+            </Field>
 
-          <label>
-            Estimated guest count *
-            <input
-              required
-              type="number"
-              min={1}
-              step={1}
-              value={guestCount}
-              onChange={(e) => setGuestCount(e.target.value)}
-            />
-          </label>
+            <Field label="Estimated guest count *">
+              <Input
+                required
+                type="number"
+                min={1}
+                step={1}
+                value={guestCount}
+                onChange={(e) => setGuestCount(e.target.value)}
+              />
+            </Field>
 
-          <label>
-            Estimated budget (₹ INR) *
-            <input
-              required
-              value={budgetInr}
-              onChange={(e) => setBudgetInr(e.target.value)}
-              placeholder="e.g. 26000000"
-            />
-          </label>
+            <Field label="Estimated budget (₹ INR) *">
+              <Input
+                required
+                value={budgetInr}
+                onChange={(e) => setBudgetInr(e.target.value)}
+                placeholder="e.g. 26000000"
+              />
+            </Field>
 
-          <label>
-            Assigned planner *
-            <select required value={plannerId} onChange={(e) => setPlannerId(e.target.value)}>
-              {!staffList.length && <option value="">No staff available</option>}
-              {staffList.map((member) => (
-                <option key={member.id} value={member.id}>
-                  {member.display_name} ({member.role})
-                </option>
-              ))}
-            </select>
-          </label>
+            <Field label="Assigned planner *">
+              <Select required value={plannerId} onChange={(e) => setPlannerId(e.target.value)}>
+                {!staffList.length && <option value="">No staff available</option>}
+                {staffList.map((member) => (
+                  <option key={member.id} value={member.id}>
+                    {member.display_name} ({member.role})
+                  </option>
+                ))}
+              </Select>
+            </Field>
 
-          <label>
-            Start date (IST) *
-            <input
-              required
-              type="date"
-              value={startDate}
-              onChange={(e) => {
-                const next = e.target.value
-                setStartDate(next)
-                if (!endDate || endDate < next) {
-                  setEndDate(next)
-                }
-              }}
-            />
-          </label>
+            <Field label="Start date (IST) *">
+              <Input
+                required
+                type="date"
+                value={startDate}
+                onChange={(e) => {
+                  const next = e.target.value
+                  setStartDate(next)
+                  if (!endDate || endDate < next) {
+                    setEndDate(next)
+                  }
+                }}
+              />
+            </Field>
 
-          <label>
-            End date (IST) *
-            <input
-              required
-              type="date"
-              min={startDate || undefined}
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-            />
-          </label>
+            <Field label="End date (IST) *">
+              <Input
+                required
+                type="date"
+                min={startDate || undefined}
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+              />
+            </Field>
 
-          <label>
-            Consultation date & time (IST)
-            <input
-              type="datetime-local"
-              value={consultationLocal}
-              onChange={(e) => setConsultationLocal(e.target.value)}
-            />
-          </label>
+            <Field label="Consultation date & time (IST)">
+              <Input
+                type="datetime-local"
+                value={consultationLocal}
+                onChange={(e) => setConsultationLocal(e.target.value)}
+              />
+            </Field>
 
-          <label className="sm:col-span-2">
-            Enquiry notes
-            <textarea
-              rows={3}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Initial brief, family priorities, venue preferences…"
-            />
-          </label>
+            <Field label="Enquiry notes" className="sm:col-span-2">
+              <Textarea
+                rows={3}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Initial brief, family priorities, venue preferences…"
+              />
+            </Field>
 
-          {formError && (
-            <p role="alert" className="col-span-full text-sm text-red-700">
-              {formError}
-            </p>
-          )}
+            {formError && (
+              <div className="col-span-full">
+                <AlertBanner tone="danger">{formError}</AlertBanner>
+              </div>
+            )}
 
-          <div className="col-span-full flex gap-3">
-            <button type="submit" disabled={saving}>
-              {saving ? 'Creating enquiry…' : 'Create enquiry'}
-            </button>
-          </div>
-        </form>
+            <div className="col-span-full flex gap-3">
+              <Button type="submit" disabled={saving}>
+                {saving ? 'Creating enquiry…' : 'Create enquiry'}
+              </Button>
+            </div>
+          </form>
+        </Card>
       )}
 
-      <div className="flex flex-wrap items-end gap-4">
-        <label className="flex-1 min-w-[220px]">
-          Search weddings
-          <input
-            type="search"
-            placeholder="Couple, city, venue, or contact"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </label>
+      <Card className="flex flex-wrap items-end gap-4 p-4">
+        <Field label="Search weddings" className="min-w-[220px] flex-1">
+          <div className="relative">
+            <Search size={14} className="pointer-events-none absolute left-3 top-3 text-[#615349]" />
+            <Input
+              type="search"
+              className="pl-8"
+              placeholder="Couple, city, venue, or contact"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+        </Field>
 
-        <label>
-          Stage
-          <select
+        <Field label="Pipeline stage" className="w-full sm:w-48">
+          <Select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as 'all' | WeddingStatus)}
           >
@@ -363,46 +362,80 @@ export default function WeddingsPage() {
                 {opt === 'all' ? 'All stages' : opt.charAt(0).toUpperCase() + opt.slice(1)}
               </option>
             ))}
-          </select>
-        </label>
-      </div>
+          </Select>
+        </Field>
+      </Card>
 
-      {loading && (
-        <div className="card">
-          <p>Loading weddings…</p>
-        </div>
-      )}
+      {loading && <LoadingSkeleton rows={4} label="Loading weddings" />}
 
       {loadError && (
-        <div className="card space-y-3">
-          <p role="alert" className="text-red-700">{loadError}</p>
-          <button type="button" onClick={() => { setLoading(true); void loadData() }}>
-            Retry
-          </button>
-        </div>
+        <ErrorState
+          message={loadError}
+          onRetry={() => {
+            setLoading(true)
+            void loadData()
+          }}
+        />
       )}
 
       {!loading && !loadError && (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2">
           {filtered.map((w) => (
-            <Link className="card block no-underline" key={w.id} to={`/weddings/${w.id}`}>
-              <div className="flex items-center justify-between gap-2 text-xs uppercase tracking-wider opacity-75">
-                <span>{w.status}</span>
-                <span>{w.package === 'full_service' ? 'Full service' : 'Day-of'}</span>
+            <Link
+              className="group flex flex-col justify-between gap-4 rounded-2xl border border-[#E5E4E2] bg-white p-5 no-underline shadow-[0_2px_12px_rgba(41,33,28,0.04)] transition hover:border-[#6F4E37]/45 hover:shadow-md"
+              key={w.id}
+              to={`/weddings/${w.id}`}
+            >
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Badge tone={statusTone(w.status)}>{w.status}</Badge>
+                  <Badge tone="neutral">
+                    {w.package === 'full_service' ? 'Full service' : 'Day-of'}
+                  </Badge>
+                </div>
+
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3.5">
+                    <img
+                      src="/assets/wedding-table-photo.jpg"
+                      alt={w.couple_name}
+                      className="h-14 w-20 shrink-0 rounded-xl object-cover"
+                    />
+                    <div>
+                      <h2 className="font-editorial text-xl font-semibold text-[#29211C] group-hover:text-[#6F4E37]">
+                        {w.couple_name}
+                      </h2>
+                      <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-[#615349]">
+                        <MapPin size={12} className="text-[#6F4E37]" />
+                        {w.city}{w.venue ? ` · ${w.venue}` : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <ArrowUpRight size={18} className="shrink-0 text-[#6F4E37]" />
+                </div>
+
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#615349]">
+                  <span className="inline-flex items-center gap-1">
+                    <CalendarHeart size={13} className="text-[#6F4E37]" />
+                    {formatDateIST(w.start_date)} – {formatDateIST(w.end_date)}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Users size={13} className="text-[#6F4E37]" />
+                    {w.guest_count} guests
+                  </span>
+                </div>
               </div>
-              <h2 className="mt-1 flex items-center justify-between gap-2">
-                <span>{w.couple_name}</span>
-                <ArrowUpRight size={18} />
-              </h2>
-              <p className="text-sm">
-                {w.city}{w.venue ? ` · ${w.venue}` : ''} · {formatDateIST(w.start_date)} – {formatDateIST(w.end_date)}
-              </p>
-              <p className="mt-2 text-sm">
-                <strong>{formatINR(w.budget_paise)}</strong> budget · {w.guest_count} guests · Planner:{' '}
-                {staffById.get(w.planner_id) ?? 'Assigned staff'}
-              </p>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E4E2] pt-3 text-xs text-[#615349]">
+                <span>
+                  Budget: <strong className="text-sm text-[#29211C] tabular-nums">{formatINR(w.budget_paise)}</strong>
+                </span>
+                <span>
+                  Planner: {staffById.get(w.planner_id) ?? 'Assigned staff'}
+                </span>
+              </div>
               {w.consultation_at && (
-                <p className="mt-1 text-xs opacity-75">
+                <p className="text-[11px] text-[#615349]">
                   Consultation: {formatDateTimeIST(w.consultation_at)}
                 </p>
               )}
@@ -412,9 +445,11 @@ export default function WeddingsPage() {
       )}
 
       {!loading && !loadError && filtered.length === 0 && (
-        <div className="card">
-          <p>No weddings match the current filter.</p>
-        </div>
+        <EmptyState
+          icon={<CalendarHeart size={20} />}
+          title="No weddings match the current filter"
+          description="Try clearing the search query or stage filter, or create a new client enquiry."
+        />
       )}
     </div>
   )

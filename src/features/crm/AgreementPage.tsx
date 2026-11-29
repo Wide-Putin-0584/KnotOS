@@ -1,5 +1,18 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useOutletContext, useParams } from 'react-router-dom'
+import { Copy, Download, FileSignature, Printer, RefreshCw } from 'lucide-react'
+import {
+  AlertBanner,
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  ErrorState,
+  Field,
+  Input,
+  LoadingSkeleton,
+  Textarea,
+} from '../../components/ui'
 import { formatDateIST, formatDateTimeIST } from '../../lib/dates'
 import { AppError } from '../../lib/errors'
 import { computeMilestonesSplit, formatINR, paiseToRupeesInput, parseRupeesToPaise } from '../../lib/money'
@@ -12,7 +25,8 @@ function stripStoredContractSuffix(storedTerms: string): string {
 }
 
 function buildDefaultTerms(w: Wedding): string {
-  const pkgLabel = w.package === 'full_service' ? 'Full-service wedding planning & execution' : 'Day-of coordination'
+  const pkgLabel =
+    w.package === 'full_service' ? 'Full-service wedding planning & execution' : 'Day-of coordination'
   return [
     `Scope: ${pkgLabel} for ${w.couple_name} in ${w.city}${w.venue ? ` (${w.venue})` : ''}.`,
     `Celebration dates: ${formatDateIST(w.start_date)} to ${formatDateIST(w.end_date)} (IST).`,
@@ -67,20 +81,16 @@ export default function AgreementPage() {
     }
   }, [contractInr])
 
-  if (loading) {
-    return (
-      <section className="card">
-        <p>Loading client agreement…</p>
-      </section>
-    )
-  }
+  if (loading) return <LoadingSkeleton rows={4} label="Loading client agreement" />
 
   if (loadError || !wedding) {
     return (
-      <section className="card space-y-3">
-        <p role="alert" className="text-red-700">{loadError || 'Wedding not found.'}</p>
-        <Link to="/weddings">← Return to Wedding studio</Link>
-      </section>
+      <div className="space-y-3">
+        <ErrorState message={loadError || 'Wedding not found.'} onRetry={() => void loadAll()} />
+        <Link to="/weddings" className="text-sm font-medium text-[#6F4E37] no-underline hover:underline">
+          ← Return to My Weddings
+        </Link>
+      </div>
     )
   }
 
@@ -122,7 +132,6 @@ export default function AgreementPage() {
       }
 
       setBusy(true)
-      // Advance consultation -> proposal before issuing so client signature unlocks confirmation directly.
       if (wedding.status === 'consultation') {
         await updateEnquiry(wedding.id, { status: 'proposal' })
       }
@@ -166,11 +175,12 @@ export default function AgreementPage() {
 
   function handleDownloadReceipt() {
     if (!agreement?.signed_copy || !wedding) return
-    const blob = new Blob([agreement.signed_copy], { type: 'text/plain;charset=utf-8' })
+    const header = `Seven Knot — Electronic Agreement Acceptance\nCouple: ${wedding.couple_name}\n\n`
+    const blob = new Blob([header + agreement.signed_copy], { type: 'text/plain;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `knotos-agreement-${wedding.id.slice(0, 8)}.txt`
+    link.download = `seven-knot-agreement-${wedding.id.slice(0, 8)}.txt`
     link.click()
     URL.revokeObjectURL(url)
   }
@@ -180,96 +190,107 @@ export default function AgreementPage() {
 
   return (
     <section className="space-y-5">
-      <h1>Client agreement</h1>
-
       {!agreement && wedding.status === 'enquiry' && (
-        <div className="card space-y-3">
-          <h2>Consultation required first</h2>
-          <p className="text-sm">
-            Move this wedding from Enquiry to Consultation (or Proposal) before issuing the client agreement.
-          </p>
-          <button type="button" disabled={busy} onClick={() => void handleMoveToConsultation()}>
-            Move to consultation
-          </button>
-        </div>
+        <Card className="space-y-3">
+          <CardHeader
+            title="Consultation required first"
+            subtitle="Move this wedding from Enquiry to Consultation or Proposal before issuing the client agreement."
+          />
+          <div>
+            <Button disabled={busy} onClick={() => void handleMoveToConsultation()}>
+              Move to consultation
+            </Button>
+          </div>
+        </Card>
       )}
 
       {!agreement && (wedding.status === 'consultation' || wedding.status === 'proposal') && (
-        <form className="card grid gap-4" onSubmit={handleIssue}>
-          <h2>Prepare and issue agreement</h2>
-          <p className="text-sm opacity-80">
-            Budget ceiling: <strong>{formatINR(wedding.budget_paise)}</strong>. Once issued, couple details, dates,
-            package, and budget are frozen.
-          </p>
-
-          <label>
-            Contract value (₹ INR) *
-            <input
-              required
-              value={contractInr}
-              onChange={(e) => setContractInr(e.target.value)}
-              placeholder="e.g. 24000000"
+        <Card>
+          <form className="grid gap-4" onSubmit={handleIssue}>
+            <CardHeader
+              title="Prepare & Issue Client Agreement"
+              subtitle={`Budget ceiling: ${formatINR(wedding.budget_paise)}. Once issued, couple details, dates, package, and budget are frozen.`}
             />
-          </label>
 
-          {previewSplit && (
-            <div className="grid gap-3 sm:grid-cols-3 text-sm">
-              <div className="rounded border p-3">
-                <div className="opacity-70">30% Booking deposit</div>
-                <strong>{formatINR(previewSplit.booking)}</strong>
+            <Field label="Contract value (₹ INR) *">
+              <Input
+                required
+                value={contractInr}
+                onChange={(e) => setContractInr(e.target.value)}
+                placeholder="e.g. 24000000"
+              />
+            </Field>
+
+            {previewSplit && (
+              <div className="grid gap-3 sm:grid-cols-3 text-sm">
+                <div className="rounded-xl border border-[#D6CBE8] bg-[#F4F1F9] p-3">
+                  <div className="text-xs text-[#615349]">30% Booking deposit</div>
+                  <strong className="mt-1 block text-[#29211C] tabular-nums">
+                    {formatINR(previewSplit.booking)}
+                  </strong>
+                </div>
+                <div className="rounded-xl border border-[#E5E4E2] bg-[#FAF9F7] p-3">
+                  <div className="text-xs text-[#615349]">50% Advance</div>
+                  <strong className="mt-1 block text-[#29211C] tabular-nums">
+                    {formatINR(previewSplit.advance)}
+                  </strong>
+                </div>
+                <div className="rounded-xl border border-[#E5E4E2] bg-[#FAF9F7] p-3">
+                  <div className="text-xs text-[#615349]">20% Final settlement</div>
+                  <strong className="mt-1 block text-[#29211C] tabular-nums">
+                    {formatINR(previewSplit.final)}
+                  </strong>
+                </div>
               </div>
-              <div className="rounded border p-3">
-                <div className="opacity-70">50% Advance</div>
-                <strong>{formatINR(previewSplit.advance)}</strong>
-              </div>
-              <div className="rounded border p-3">
-                <div className="opacity-70">20% Final settlement</div>
-                <strong>{formatINR(previewSplit.final)}</strong>
-              </div>
+            )}
+
+            <Field label="Agreement terms *">
+              <Textarea required rows={7} value={terms} onChange={(e) => setTerms(e.target.value)} />
+            </Field>
+
+            <div>
+              <Button type="submit" disabled={busy}>
+                <FileSignature size={16} /> {busy ? 'Issuing agreement…' : 'Issue signing link'}
+              </Button>
             </div>
-          )}
-
-          <label>
-            Agreement terms *
-            <textarea
-              required
-              rows={7}
-              value={terms}
-              onChange={(e) => setTerms(e.target.value)}
-            />
-          </label>
-
-          <div>
-            <button type="submit" disabled={busy}>
-              {busy ? 'Issuing agreement…' : 'Issue signing link'}
-            </button>
-          </div>
-        </form>
+          </form>
+        </Card>
       )}
 
       {agreement && !agreement.signed_at && (
-        <div className="card space-y-4">
+        <Card className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2>Awaiting client acceptance</h2>
-            <span>{formatINR(agreement.contract_paise)}</span>
+            <div className="flex items-center gap-2.5">
+              <h2 className="font-editorial text-xl font-semibold">Awaiting client acceptance</h2>
+              <Badge tone="warning">Unsigned</Badge>
+            </div>
+            <strong className="text-lg text-[#29211C] tabular-nums">
+              {formatINR(agreement.contract_paise)}
+            </strong>
           </div>
-          <p className="text-xs opacity-75">
+          <p className="text-xs text-[#615349]">
             Issued: {formatDateTimeIST(agreement.issued_at)} · Expires: {formatDateTimeIST(agreement.expires_at)}
           </p>
-          <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed rounded border p-4 bg-white">
+          <pre className="whitespace-pre-wrap rounded-xl border border-[#E5E4E2] bg-[#FAF9F7] p-4 font-sans text-sm leading-relaxed text-[#29211C]">
             {agreement.terms}
           </pre>
 
           {issuedToken ? (
-            <div className="space-y-3 rounded border p-4 bg-emerald-50/50">
-              <p className="text-sm font-medium">Public signing link (valid 7 days):</p>
-              <p className="break-all text-xs">
+            <div className="space-y-3 rounded-xl border border-[#D6CBE8] bg-[#F4F1F9] p-4">
+              <p className="text-sm font-semibold text-[#29211C]">Public signing link (valid 7 days):</p>
+              <p className="break-all text-xs text-[#615349]">
                 <code>{signUrl}</code>
               </p>
-              <div className="flex flex-wrap gap-3">
-                <Link to={signPath}>Open signing page →</Link>
-                <button
-                  type="button"
+              <div className="flex flex-wrap gap-2.5">
+                <Link
+                  to={signPath}
+                  className="inline-flex min-h-[38px] items-center rounded-[10px] bg-[#6F4E37] px-4 py-2 text-xs font-medium text-white no-underline hover:bg-[#5A3E2B]"
+                >
+                  Open signing page →
+                </Link>
+                <Button
+                  variant="secondary"
+                  size="sm"
                   onClick={async () => {
                     try {
                       await navigator.clipboard.writeText(signUrl)
@@ -279,55 +300,65 @@ export default function AgreementPage() {
                     }
                   }}
                 >
-                  Copy signing link
-                </button>
+                  <Copy size={14} /> Copy signing link
+                </Button>
               </div>
             </div>
           ) : (
-            <div className="space-y-2">
-              <p className="text-xs opacity-75">
-                Only the SHA-256 token hash is stored in the database. Rotate the link to generate a new shareable URL.
+            <div className="space-y-2 rounded-xl border border-[#E5E4E2] bg-[#FAF9F7] p-4">
+              <p className="text-xs text-[#615349]">
+                Only the SHA-256 token hash is stored in the database. Rotate the link to generate a fresh shareable URL.
               </p>
-              <button type="button" disabled={busy} onClick={() => void handleRotateToken()}>
-                {busy ? 'Generating…' : 'Rotate signing link'}
-              </button>
+              <Button variant="secondary" disabled={busy} onClick={() => void handleRotateToken()}>
+                <RefreshCw size={15} /> {busy ? 'Generating…' : 'Rotate signing link'}
+              </Button>
             </div>
           )}
-        </div>
+        </Card>
       )}
 
       {agreement && agreement.signed_at && (
-        <div className="card space-y-4">
+        <Card className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2>Signed agreement receipt</h2>
-            <strong>{formatINR(agreement.contract_paise)}</strong>
+            <div className="flex items-center gap-2.5">
+              <h2 className="font-editorial text-xl font-semibold">Signed Agreement Receipt</h2>
+              <Badge tone="mocha">Accepted electronically</Badge>
+            </div>
+            <strong className="text-lg text-[#29211C] tabular-nums">
+              {formatINR(agreement.contract_paise)}
+            </strong>
           </div>
-          <p className="text-sm">
+          <p className="text-sm text-[#29211C]">
             Electronic acceptance recorded by <strong>{agreement.signer_name}</strong> on{' '}
             {formatDateTimeIST(agreement.signed_at)}.
           </p>
-          <p className="text-xs opacity-70">
-            Typed electronic acceptance record for agency workflow (not a certified digital signature service).
+          <p className="text-xs text-[#615349]">
+            Typed electronic acceptance record for Seven Knot agency workflow (not a certified digital signature service).
           </p>
-          <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed rounded border p-4 bg-white">
+          <pre className="whitespace-pre-wrap rounded-xl border border-[#E5E4E2] bg-[#FAF9F7] p-4 font-sans text-sm leading-relaxed text-[#29211C]">
             {agreement.signed_copy}
           </pre>
-          <div className="flex flex-wrap gap-3">
-            <button type="button" onClick={() => window.print()}>
-              Print receipt
-            </button>
-            <button type="button" onClick={handleDownloadReceipt}>
-              Download text receipt
-            </button>
+          <div className="flex flex-wrap items-center gap-3 no-print">
+            <Button variant="secondary" onClick={() => window.print()}>
+              <Printer size={15} /> Print receipt
+            </Button>
+            <Button variant="lavender" onClick={handleDownloadReceipt}>
+              <Download size={15} /> Download text receipt
+            </Button>
             {wedding.status === 'proposal' && (
-              <Link to={`/weddings/${wedding.id}`}>Proceed to booking confirmation →</Link>
+              <Link
+                to={`/weddings/${wedding.id}`}
+                className="text-sm font-semibold text-[#6F4E37] no-underline hover:underline"
+              >
+                Proceed to booking confirmation →
+              </Link>
             )}
           </div>
-        </div>
+        </Card>
       )}
 
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      {message && <p role="status" className="text-sm text-emerald-800">{message}</p>}
+      {error && <AlertBanner tone="danger">{error}</AlertBanner>}
+      {message && <AlertBanner tone="success">{message}</AlertBanner>}
     </section>
   )
 }

@@ -1,6 +1,21 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useOutletContext, useParams } from 'react-router-dom'
-import { ArrowUpRight, Building2, CheckCircle2, Clock, Pencil, Plus, Search } from 'lucide-react'
+import { ArrowUpRight, Building2, CheckCircle2, Clock, Pencil, Plus, Search, Store } from 'lucide-react'
+import {
+  AlertBanner,
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  DataTable,
+  EmptyState,
+  ErrorState,
+  Field,
+  Input,
+  LoadingSkeleton,
+  Select,
+  StatCard,
+} from '../../components/ui'
 import type { WeddingOutletContext } from '../../layouts/WeddingLayout'
 import { getAgreement } from '../crm/service'
 import { formatDateIST } from '../../lib/dates'
@@ -54,7 +69,6 @@ export default function VendorsPage() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
 
-  // Slot creation form
   const [slotFormOpen, setSlotFormOpen] = useState(false)
   const [slotLabel, setSlotLabel] = useState('')
   const [slotCategory, setSlotCategory] = useState<string>('catering')
@@ -62,7 +76,6 @@ export default function VendorsPage() {
   const [slotBusy, setSlotBusy] = useState(false)
   const [slotError, setSlotError] = useState('')
 
-  // Vendor directory filters & add/edit form
   const [dirSearch, setDirSearch] = useState('')
   const [dirCategory, setDirCategory] = useState('all')
   const [vendorFormOpen, setVendorFormOpen] = useState(false)
@@ -226,22 +239,16 @@ export default function VendorsPage() {
     }
   }
 
-  if (loading) {
-    return (
-      <section className="card">
-        <p>Loading vendor sourcing & directory…</p>
-      </section>
-    )
-  }
-
+  if (loading) return <LoadingSkeleton rows={5} label="Loading vendor sourcing" />
   if (loadError) {
     return (
-      <section className="card space-y-3">
-        <p role="alert" className="text-red-700">{loadError}</p>
-        <button type="button" onClick={() => { setLoading(true); void loadAll() }}>
-          Retry
-        </button>
-      </section>
+      <ErrorState
+        message={loadError}
+        onRetry={() => {
+          setLoading(true)
+          void loadAll()
+        }}
+      />
     )
   }
 
@@ -250,110 +257,121 @@ export default function VendorsPage() {
 
   return (
     <section className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1>Vendor sourcing & directory</h1>
-          <p className="text-sm opacity-75">
-            Manage wedding service slots, collect and compare quotes, and lock winning awards.
+          <h2 className="font-editorial text-2xl font-semibold text-[#29211C]">
+            Vendor Sourcing &amp; Directory
+          </h2>
+          <p className="text-sm text-[#615349]">
+            Manage wedding service slots, compare vendor quotations, and award winning contracts.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setSlotFormOpen((v) => !v)}>
-            <span className="inline-flex items-center gap-1.5">
-              <Plus size={16} /> {slotFormOpen ? 'Close slot form' : 'Add wedding slot'}
-            </span>
-          </button>
-          <button type="button" onClick={startNewVendor}>
-            <span className="inline-flex items-center gap-1.5">
-              <Building2 size={16} /> Add directory vendor
-            </span>
-          </button>
-        </div>
-      </header>
-
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="card">
-          <div className="text-xs uppercase tracking-wide opacity-70">Service slots</div>
-          <div className="mt-1 text-2xl font-semibold">{slots.length}</div>
-          <p className="text-xs opacity-75">{awards.length} awarded · {Math.max(0, slots.length - awards.length)} open</p>
-        </div>
-        <div className="card">
-          <div className="text-xs uppercase tracking-wide opacity-70">Quotations</div>
-          <div className="mt-1 text-2xl font-semibold">{quotes.length}</div>
-          <p className="text-xs opacity-75">{receivedTotal} received awaiting selection</p>
-        </div>
-        <div className="card">
-          <div className="text-xs uppercase tracking-wide opacity-70">Agreed vendor baseline</div>
-          <div className="mt-1 text-2xl font-semibold tabular-nums">{formatINR(totalAgreedPaise)}</div>
-          <p className="text-xs opacity-75">Synced to Finance reconciliation</p>
-        </div>
-        <div className="card">
-          <div className="text-xs uppercase tracking-wide opacity-70">Agency directory</div>
-          <div className="mt-1 text-2xl font-semibold">{vendors.length}</div>
-          <p className="text-xs opacity-75">Verified across categories</p>
+          <Button onClick={() => setSlotFormOpen((v) => !v)}>
+            <Plus size={16} /> {slotFormOpen ? 'Close slot form' : 'Add wedding slot'}
+          </Button>
+          <Button variant="lavender" onClick={startNewVendor}>
+            <Building2 size={16} /> Add directory vendor
+          </Button>
         </div>
       </div>
 
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          label="Service Slots"
+          value={slots.length}
+          pill={`${awards.length} awarded`}
+          subtext={`${Math.max(0, slots.length - awards.length)} open for comparison`}
+          icon={<Store size={19} />}
+        />
+        <StatCard
+          label="Quotations"
+          value={quotes.length}
+          subtext={`${receivedTotal} received awaiting selection`}
+        />
+        <StatCard
+          label="Agreed Vendor Baseline"
+          value={formatINR(totalAgreedPaise)}
+          subtext="Synced to Finance reconciliation"
+        />
+        <StatCard
+          label="Agency Directory"
+          value={vendors.length}
+          subtext="Shared across all weddings"
+        />
+      </div>
+
       {!agreementSigned && (
-        <div role="status" className="card border-amber-600/30 bg-amber-50/70 text-sm">
+        <AlertBanner tone="warning">
           Client agreement is not signed yet. You can create vendor slots and collect quotations now; selecting a
-          winning vendor unlocks once the <Link to={`/weddings/${weddingId}/agreement`}>client agreement</Link> is signed.
-        </div>
+          winning vendor unlocks once the{' '}
+          <Link to={`/weddings/${weddingId}/agreement`} className="font-semibold text-[#6F4E37] underline">
+            client agreement
+          </Link>{' '}
+          is signed.
+        </AlertBanner>
       )}
 
       {slotFormOpen && (
-        <form className="card grid gap-4 sm:grid-cols-3" onSubmit={handleCreateSlot}>
-          <h2 className="col-span-full">Add wedding vendor requirement</h2>
+        <Card>
+          <form className="grid gap-4 sm:grid-cols-3" onSubmit={handleCreateSlot}>
+            <h3 className="col-span-full font-editorial text-lg font-semibold">
+              Add wedding vendor requirement
+            </h3>
 
-          <label>
-            Slot label *
-            <input
-              required
-              value={slotLabel}
-              onChange={(e) => setSlotLabel(e.target.value)}
-              placeholder="e.g. Catering, Mehendi Decor, DJ"
-            />
-          </label>
+            <Field label="Slot label *">
+              <Input
+                required
+                value={slotLabel}
+                onChange={(e) => setSlotLabel(e.target.value)}
+                placeholder="e.g. Catering, Mehendi Decor, DJ"
+              />
+            </Field>
 
-          <label>
-            Category *
-            <select value={slotCategory} onChange={(e) => setSlotCategory(e.target.value)}>
-              {VENDOR_CATEGORIES.map((c) => (
-                <option key={c} value={c}>{categoryLabel(c)}</option>
-              ))}
-            </select>
-          </label>
+            <Field label="Category *">
+              <Select value={slotCategory} onChange={(e) => setSlotCategory(e.target.value)}>
+                {VENDOR_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>{categoryLabel(c)}</option>
+                ))}
+              </Select>
+            </Field>
 
-          <label>
-            Guest count (optional)
-            <input
-              type="number"
-              min={1}
-              step={1}
-              value={slotGuestCount}
-              onChange={(e) => setSlotGuestCount(e.target.value)}
-              placeholder="e.g. 400"
-            />
-          </label>
+            <Field label="Guest count (optional)">
+              <Input
+                type="number"
+                min={1}
+                step={1}
+                value={slotGuestCount}
+                onChange={(e) => setSlotGuestCount(e.target.value)}
+                placeholder="e.g. 400"
+              />
+            </Field>
 
-          {slotError && <p role="alert" className="col-span-full text-sm text-red-700">{slotError}</p>}
+            {slotError && (
+              <div className="col-span-full">
+                <AlertBanner tone="danger">{slotError}</AlertBanner>
+              </div>
+            )}
 
-          <div className="col-span-full flex gap-3">
-            <button type="submit" disabled={slotBusy}>
-              {slotBusy ? 'Creating slot…' : 'Create slot'}
-            </button>
-          </div>
-        </form>
+            <div className="col-span-full">
+              <Button type="submit" disabled={slotBusy}>
+                {slotBusy ? 'Creating slot…' : 'Create slot'}
+              </Button>
+            </div>
+          </form>
+        </Card>
       )}
 
       {/* Wedding Slots Section */}
       <div className="space-y-3">
-        <h2>Wedding vendor slots</h2>
+        <h3 className="font-editorial text-xl font-semibold text-[#29211C]">Wedding Vendor Slots</h3>
         {slots.length === 0 ? (
-          <div className="card space-y-2">
-            <p className="text-sm">No vendor slots created for this wedding yet.</p>
-            <button type="button" onClick={() => setSlotFormOpen(true)}>Create first vendor slot</button>
-          </div>
+          <EmptyState
+            icon={<Store size={20} />}
+            title="No vendor slots created for this wedding yet"
+            description="Create a service slot (e.g. Catering, Decoration, DJ) to request and compare quotes."
+            action={<Button onClick={() => setSlotFormOpen(true)}>Create first vendor slot</Button>}
+          />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {slots.map((slot) => {
@@ -368,234 +386,208 @@ export default function VendorsPage() {
                 : null
 
               return (
-                <article key={slot.id} className="card flex flex-col justify-between gap-3">
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="rounded bg-stone-200/80 px-2 py-0.5 font-medium uppercase tracking-wide">
-                        {categoryLabel(slot.category)}
-                      </span>
+                <Card key={slot.id} className="flex flex-col justify-between gap-4">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge tone="neutral">{categoryLabel(slot.category)}</Badge>
                       {award ? (
-                        <span className="inline-flex items-center gap-1 rounded bg-emerald-100 px-2 py-0.5 font-medium text-emerald-900">
-                          <CheckCircle2 size={13} /> Awarded
-                        </span>
+                        <Badge tone="mocha">
+                          <CheckCircle2 size={12} /> Awarded
+                        </Badge>
                       ) : receivedQuotes.length > 0 ? (
-                        <span className="inline-flex items-center gap-1 rounded bg-sky-100 px-2 py-0.5 font-medium text-sky-900">
-                          <Clock size={13} /> {receivedQuotes.length} received
-                        </span>
+                        <Badge tone="lavender">
+                          <Clock size={12} /> {receivedQuotes.length} received
+                        </Badge>
                       ) : (
-                        <span className="rounded bg-stone-100 px-2 py-0.5 text-stone-700">
+                        <Badge tone="neutral">
                           {requestedCount > 0 ? `${requestedCount} requested` : 'No quotes yet'}
-                        </span>
+                        </Badge>
                       )}
                     </div>
 
-                    <h3>{slot.label}</h3>
-                    {slot.guest_count && (
-                      <p className="text-xs opacity-75">Target headcount: {slot.guest_count} guests</p>
-                    )}
+                    <div>
+                      <h4 className="font-editorial text-lg font-semibold text-[#29211C]">{slot.label}</h4>
+                      {slot.guest_count && (
+                        <p className="text-xs text-[#615349]">Target headcount: {slot.guest_count} guests</p>
+                      )}
+                    </div>
 
                     {award ? (
-                      <div className="rounded border border-emerald-700/20 bg-emerald-50/60 p-3 text-sm space-y-1">
-                        <div className="font-semibold">{winnerVendor?.name ?? 'Selected vendor'}</div>
-                        <div className="tabular-nums">Agreed: <strong>{formatINR(award.agreed_paise)}</strong></div>
-                        <div className="text-xs opacity-75">Payment due: {formatDateIST(award.payment_due_on)}</div>
+                      <div className="rounded-xl border border-[#D6CBE8] bg-[#F4F1F9] p-3 text-sm space-y-1">
+                        <div className="font-semibold text-[#29211C]">
+                          {winnerVendor?.name ?? 'Selected vendor'}
+                        </div>
+                        <div className="tabular-nums text-[#29211C]">
+                          Agreed: <strong>{formatINR(award.agreed_paise)}</strong>
+                        </div>
+                        <div className="text-xs text-[#615349]">
+                          Payment due: {formatDateIST(award.payment_due_on)}
+                        </div>
                       </div>
                     ) : (
-                      <div className="text-sm opacity-85 space-y-1">
+                      <div className="text-sm text-[#615349] space-y-1">
                         <p>{slotQuotes.length} quotation{slotQuotes.length === 1 ? '' : 's'} tracked</p>
                         {lowestReceived !== null && (
-                          <p className="tabular-nums">Lowest received: <strong>{formatINR(lowestReceived)}</strong></p>
+                          <p className="tabular-nums text-[#29211C]">
+                            Lowest received: <strong>{formatINR(lowestReceived)}</strong>
+                          </p>
                         )}
                       </div>
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm">
-                    <Link className="inline-flex items-center gap-1 font-medium" to={slot.id}>
-                      {award ? 'View award & quotes' : 'Compare & record quotes'} <ArrowUpRight size={15} />
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E4E2] pt-3 text-xs font-semibold">
+                    <Link className="inline-flex items-center gap-1 text-[#6F4E37] no-underline hover:underline" to={slot.id}>
+                      {award ? 'View award & quotes' : 'Compare & record quotes'} <ArrowUpRight size={14} />
                     </Link>
                     {award && (
-                      <Link className="text-xs" to={`/weddings/${weddingId}/live`}>
+                      <Link className="text-[#615349] no-underline hover:text-[#6F4E37] hover:underline" to={`/weddings/${weddingId}/live`}>
                         Live arrivals →
                       </Link>
                     )}
                   </div>
-                </article>
+                </Card>
               )
             })}
           </div>
         )}
       </div>
 
-      {/* Vendor Add / Edit Form */}
       {vendorFormOpen && (
-        <form className="card grid gap-4 sm:grid-cols-2" onSubmit={handleSaveVendor}>
-          <div className="col-span-full flex items-center justify-between gap-2">
-            <h2>{editingVendorId ? 'Edit directory vendor' : 'Add directory vendor'}</h2>
-            <button type="button" onClick={() => setVendorFormOpen(false)}>Cancel</button>
-          </div>
+        <Card>
+          <form className="grid gap-4 sm:grid-cols-2" onSubmit={handleSaveVendor}>
+            <div className="col-span-full flex items-center justify-between gap-2">
+              <h3 className="font-editorial text-lg font-semibold">
+                {editingVendorId ? 'Edit directory vendor' : 'Add directory vendor'}
+              </h3>
+              <Button variant="ghost" size="sm" onClick={() => setVendorFormOpen(false)}>
+                Cancel
+              </Button>
+            </div>
 
-          <label>
-            Vendor business name *
-            <input
-              required
-              value={vName}
-              onChange={(e) => setVName(e.target.value)}
-              placeholder="e.g. Royal Caterers"
-            />
-          </label>
-
-          <label>
-            Category *
-            <select value={vCategory} onChange={(e) => setVCategory(e.target.value)}>
-              {VENDOR_CATEGORIES.map((c) => (
-                <option key={c} value={c}>{categoryLabel(c)}</option>
-              ))}
-            </select>
-          </label>
-
-          <label>
-            Primary contact name
-            <input
-              value={vContact}
-              onChange={(e) => setVContact(e.target.value)}
-              placeholder="Point of contact"
-            />
-          </label>
-
-          <label>
-            Phone
-            <input
-              value={vPhone}
-              onChange={(e) => setVPhone(e.target.value)}
-              placeholder="e.g. +91 98..."
-            />
-          </label>
-
-          <label className="sm:col-span-2">
-            Email
-            <input
-              type="email"
-              value={vEmail}
-              onChange={(e) => setVEmail(e.target.value)}
-              placeholder="bookings@vendor.example"
-            />
-          </label>
-
-          {vendorError && <p role="alert" className="col-span-full text-sm text-red-700">{vendorError}</p>}
-
-          <div className="col-span-full flex gap-3">
-            <button type="submit" disabled={vendorBusy}>
-              {vendorBusy ? 'Saving…' : editingVendorId ? 'Save vendor changes' : 'Create vendor'}
-            </button>
-          </div>
-        </form>
-      )}
-
-      {vendorSuccess && (
-        <p role="status" className="text-sm text-emerald-800">{vendorSuccess}</p>
-      )}
-
-      {/* Agency Vendor Directory */}
-      <div className="card space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h2>Agency vendor directory</h2>
-            <p className="text-xs opacity-75">
-              Shared vendor roster across weddings with recorded award, punctuality, and incident metrics.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-end gap-3">
-            <label>
-              <span className="inline-flex items-center gap-1"><Search size={13} /> Search directory</span>
-              <input
-                type="search"
-                value={dirSearch}
-                onChange={(e) => setDirSearch(e.target.value)}
-                placeholder="Name, contact, phone…"
+            <Field label="Vendor business name *">
+              <Input
+                required
+                value={vName}
+                onChange={(e) => setVName(e.target.value)}
+                placeholder="e.g. Royal Caterers"
               />
-            </label>
-            <label>
-              Category
-              <select value={dirCategory} onChange={(e) => setDirCategory(e.target.value)}>
+            </Field>
+
+            <Field label="Category *">
+              <Select value={vCategory} onChange={(e) => setVCategory(e.target.value)}>
+                {VENDOR_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>{categoryLabel(c)}</option>
+                ))}
+              </Select>
+            </Field>
+
+            <Field label="Primary contact name">
+              <Input value={vContact} onChange={(e) => setVContact(e.target.value)} placeholder="Point of contact" />
+            </Field>
+
+            <Field label="Phone">
+              <Input value={vPhone} onChange={(e) => setVPhone(e.target.value)} placeholder="+91 98..." />
+            </Field>
+
+            <Field label="Email" className="sm:col-span-2">
+              <Input type="email" value={vEmail} onChange={(e) => setVEmail(e.target.value)} placeholder="bookings@vendor.example" />
+            </Field>
+
+            {vendorError && (
+              <div className="col-span-full">
+                <AlertBanner tone="danger">{vendorError}</AlertBanner>
+              </div>
+            )}
+
+            <div className="col-span-full">
+              <Button type="submit" disabled={vendorBusy}>
+                {vendorBusy ? 'Saving…' : editingVendorId ? 'Save vendor changes' : 'Create vendor'}
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
+
+      {vendorSuccess && <AlertBanner tone="success">{vendorSuccess}</AlertBanner>}
+
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <CardHeader
+            title="Agency Vendor Directory"
+            subtitle="Shared vendor roster with recorded award, punctuality, and incident metrics"
+          />
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label="Search directory">
+              <div className="relative">
+                <Search size={14} className="pointer-events-none absolute left-3 top-3 text-[#615349]" />
+                <Input
+                  type="search"
+                  className="pl-8"
+                  value={dirSearch}
+                  onChange={(e) => setDirSearch(e.target.value)}
+                  placeholder="Name, contact, phone…"
+                />
+              </div>
+            </Field>
+            <Field label="Category">
+              <Select value={dirCategory} onChange={(e) => setDirCategory(e.target.value)}>
                 <option value="all">All categories</option>
                 {VENDOR_CATEGORIES.map((c) => (
                   <option key={c} value={c}>{categoryLabel(c)}</option>
                 ))}
-              </select>
-            </label>
+              </Select>
+            </Field>
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table>
-            <thead>
-              <tr>
-                <th>Vendor</th>
-                <th>Category</th>
-                <th>Contact</th>
-                <th>Awards</th>
-                <th>On-time rate</th>
-                <th>Incidents</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredVendors.map((vendor) => {
-                const stats = vendorStats.get(vendor.id)
-                return (
-                  <tr key={vendor.id}>
-                    <td>
-                      <div className="font-medium">{vendor.name}</div>
-                    </td>
-                    <td>
-                      <span className="rounded bg-stone-100 px-2 py-0.5 text-xs">
-                        {categoryLabel(vendor.category)}
+        {filteredVendors.length === 0 ? (
+          <EmptyState
+            title="No vendors match your filters"
+            description="Adjust your search or category filter, or add a new vendor to the directory."
+          />
+        ) : (
+          <DataTable headers={['Vendor', 'Category', 'Contact', 'Awards', 'On-time Rate', 'Incidents', 'Action']}>
+            {filteredVendors.map((vendor) => {
+              const stats = vendorStats.get(vendor.id)
+              return (
+                <tr key={vendor.id} className="hover:bg-[#FAF9F7]">
+                  <td className="px-4 py-3 font-medium">{vendor.name}</td>
+                  <td className="px-4 py-3">
+                    <Badge tone="neutral">{categoryLabel(vendor.category)}</Badge>
+                  </td>
+                  <td className="px-4 py-3 text-xs text-[#615349]">
+                    <div className="font-medium text-[#29211C]">{vendor.contact_name || '—'}</div>
+                    <div>{[vendor.phone, vendor.email].filter(Boolean).join(' · ') || 'No contact info'}</div>
+                  </td>
+                  <td className="px-4 py-3 tabular-nums">{stats?.awardedCount ?? 0}</td>
+                  <td className="px-4 py-3 tabular-nums">
+                    {stats && stats.onTimePct !== null ? (
+                      <span className={stats.onTimePct >= 80 ? 'font-semibold text-[#29211C]' : 'font-semibold text-[#7A4B16]'}>
+                        {stats.onTimePct}% ({stats.onTimeCount}/{stats.onTimeCount + stats.lateCount})
                       </span>
-                    </td>
-                    <td className="text-sm">
-                      <div>{vendor.contact_name || '—'}</div>
-                      <div className="text-xs opacity-75">
-                        {[vendor.phone, vendor.email].filter(Boolean).join(' · ') || 'No contact info'}
-                      </div>
-                    </td>
-                    <td className="tabular-nums text-sm">{stats?.awardedCount ?? 0}</td>
-                    <td className="tabular-nums text-sm">
-                      {stats && stats.onTimePct !== null ? (
-                        <span className={stats.onTimePct >= 80 ? 'text-emerald-800 font-medium' : 'text-amber-800 font-medium'}>
-                          {stats.onTimePct}% ({stats.onTimeCount}/{stats.onTimeCount + stats.lateCount})
-                        </span>
-                      ) : (
-                        <span className="opacity-65">No tracked arrivals</span>
-                      )}
-                    </td>
-                    <td className="tabular-nums text-sm">
-                      {stats?.incidentCount ? (
-                        <span className="font-medium text-amber-800">{stats.incidentCount}</span>
-                      ) : (
-                        '0'
-                      )}
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="inline-flex items-center gap-1 text-xs"
-                        onClick={() => startEditVendor(vendor)}
-                      >
-                        <Pencil size={13} /> Edit
-                      </button>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-
-          {filteredVendors.length === 0 && (
-            <p className="py-4 text-sm opacity-75">No vendors match your search or category filter.</p>
-          )}
-        </div>
-      </div>
+                    ) : (
+                      <span className="text-xs text-[#615349]">No tracked arrivals</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 tabular-nums">
+                    {stats?.incidentCount ? (
+                      <Badge tone="warning">{stats.incidentCount}</Badge>
+                    ) : (
+                      '0'
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <Button variant="secondary" size="sm" onClick={() => startEditVendor(vendor)}>
+                      <Pencil size={13} /> Edit
+                    </Button>
+                  </td>
+                </tr>
+              )
+            })}
+          </DataTable>
+        )}
+      </Card>
     </section>
   )
 }

@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Download } from 'lucide-react'
+import {
+  AlertCircle,
+  BarChart3,
+  Download,
+  IndianRupee,
+  TrendingDown,
+  TrendingUp,
+  Wallet,
+} from 'lucide-react'
 import {
   Bar,
   BarChart,
@@ -11,6 +19,22 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import {
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  DataTable,
+  EmptyState,
+  ErrorState,
+  Field,
+  Input,
+  LoadingSkeleton,
+  PageHeader,
+  Select,
+  StatCard,
+  statusTone,
+} from '../../components/ui'
 import { addDaysISODate, formatDateIST, todayIST } from '../../lib/dates'
 import { AppError } from '../../lib/errors'
 import { formatINR } from '../../lib/money'
@@ -96,248 +120,336 @@ export default function FounderPage() {
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `knotos-season-${fromDate}-to-${toDate}.csv`
+    link.download = `seven-knot-season-${fromDate}-to-${toDate}.csv`
     link.click()
     URL.revokeObjectURL(url)
   }
 
   return (
-    <section className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1>Agency profitability &amp; analytics</h1>
-          <p className="text-sm opacity-75">
-            Confirmed and completed weddings across the selected season range. Unfinalized weddings reflect projected
-            profit.
-          </p>
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Seven Knot • Financial Intelligence"
+        title="Agency Profitability & Analytics"
+        subtitle="Confirmed and completed weddings across the selected season range. Unfinalized weddings reflect projected profit."
+        action={
+          <Button variant="primary" disabled={seasonRows.length === 0} onClick={handleDownloadCsv}>
+            <Download size={15} />
+            Export season CSV
+          </Button>
+        }
+      />
+
+      <Card>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
+          <Field label="Season start (IST)">
+            <Input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+          </Field>
+          <Field label="Season end (IST)">
+            <Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
+          </Field>
+          <Field label="Due horizon">
+            <Select value={upcomingDays} onChange={(e) => setUpcomingDays(Number(e.target.value))}>
+              <option value={7}>Overdue + 7 days</option>
+              <option value={30}>Overdue + 30 days</option>
+              <option value={90}>Overdue + 90 days</option>
+            </Select>
+          </Field>
+          <div>
+            <Button
+              type="button"
+              variant="secondary"
+              className="w-full"
+              onClick={() => {
+                setLoading(true)
+                void loadAll()
+              }}
+            >
+              Apply filter
+            </Button>
+          </div>
         </div>
-        <button type="button" disabled={seasonRows.length === 0} onClick={handleDownloadCsv}>
-          <span className="inline-flex items-center gap-1.5">
-            <Download size={15} /> Export season CSV
-          </span>
-        </button>
-      </header>
+      </Card>
 
-      <div className="card flex flex-wrap items-end gap-4">
-        <label>
-          Season start (IST)
-          <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-        </label>
-        <label>
-          Season end (IST)
-          <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
-        </label>
-        <label>
-          Due horizon (days)
-          <select value={upcomingDays} onChange={(e) => setUpcomingDays(Number(e.target.value))}>
-            <option value={7}>Overdue + 7 days</option>
-            <option value={30}>Overdue + 30 days</option>
-            <option value={90}>Overdue + 90 days</option>
-          </select>
-        </label>
-        <button type="button" onClick={() => void loadAll()}>Apply</button>
-      </div>
-
-      {error && <p role="alert" className="card border-red-700/30 bg-red-50 text-sm text-red-800">{error}</p>}
+      {error && (
+        <ErrorState
+          message={error}
+          onRetry={() => {
+            setLoading(true)
+            void loadAll()
+          }}
+        />
+      )}
 
       {loading ? (
-        <div className="card"><p>Loading agency analytics…</p></div>
+        <LoadingSkeleton rows={5} label="Loading agency analytics" />
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="card">
-              <div className="text-xs uppercase opacity-70">Earned revenue ({seasonRows.length} weddings)</div>
-              <div className="mt-1 text-2xl font-semibold tabular-nums">{formatINR(totals.revenue)}</div>
-              <p className="text-xs opacity-75">
-                Collected {formatINR(totals.clientPaid)} · Due {formatINR(totals.receivable)}
-              </p>
-            </div>
-            <div className="card">
-              <div className="text-xs uppercase opacity-70">Total costs (vendor + internal + labour)</div>
-              <div className="mt-1 text-2xl font-semibold tabular-nums">{formatINR(totals.totalCost)}</div>
-              <p className="text-xs opacity-75">Vendor payable: {formatINR(totals.vendorPayable)}</p>
-            </div>
-            <div className={`card ${totals.profit < 0 ? 'border-red-700/40 bg-red-50/60' : ''}`}>
-              <div className="text-xs uppercase opacity-70">
-                {totals.finalizedCount === seasonRows.length && seasonRows.length > 0
-                  ? 'Finalized season profit'
-                  : 'Projected season profit'}
-              </div>
-              <div className="mt-1 text-2xl font-semibold tabular-nums">{formatINR(totals.profit)}</div>
-              <p className="text-xs opacity-75">
-                Margin: {totals.marginPct !== null ? `${totals.marginPct.toFixed(1)}%` : '—'}
-              </p>
-            </div>
-            <div className="card">
-              <div className="text-xs uppercase opacity-70">Due / overdue items</div>
-              <div className="mt-1 text-2xl font-semibold">{upcomingRecs.length + upcomingVendors.length}</div>
-              <p className="text-xs opacity-75">
-                {upcomingRecs.length} client · {upcomingVendors.length} vendor
-              </p>
-            </div>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard
+              label={`Earned Revenue (${seasonRows.length} weddings)`}
+              value={formatINR(totals.revenue)}
+              subtext={`Collected ${formatINR(totals.clientPaid)} · Due ${formatINR(totals.receivable)}`}
+              icon={<IndianRupee size={18} />}
+            />
+            <StatCard
+              label="Total Costs (Vendor + Internal + Labour)"
+              value={formatINR(totals.totalCost)}
+              subtext={`Vendor payable: ${formatINR(totals.vendorPayable)}`}
+              icon={<Wallet size={18} />}
+            />
+            <StatCard
+              label={
+                totals.finalizedCount === seasonRows.length && seasonRows.length > 0
+                  ? 'Finalized Season Profit'
+                  : 'Projected Season Profit'
+              }
+              tone={totals.profit < 0 ? 'alert' : 'lavender'}
+              value={
+                <span className={totals.profit < 0 ? 'text-[#A62626]' : 'text-[#29211C]'}>
+                  {formatINR(totals.profit)}
+                </span>
+              }
+              pill={totals.marginPct !== null ? `${totals.marginPct.toFixed(1)}% margin` : undefined}
+              subtext={`${totals.finalizedCount} of ${seasonRows.length} weddings finalized`}
+              icon={totals.profit < 0 ? <TrendingDown size={18} /> : <TrendingUp size={18} />}
+            />
+            <StatCard
+              label="Due / Overdue Items"
+              value={upcomingRecs.length + upcomingVendors.length}
+              tone={upcomingRecs.length + upcomingVendors.length > 0 ? 'alert' : 'default'}
+              subtext={`${upcomingRecs.length} client · ${upcomingVendors.length} vendor`}
+              icon={<AlertCircle size={18} />}
+            />
           </div>
 
           {chartData.length > 0 && (
-            <article className="card space-y-3">
-              <h2>Revenue vs cost by wedding (₹ INR)</h2>
-              <div className="h-72 w-full">
+            <Card className="space-y-4">
+              <CardHeader
+                title="Revenue vs Cost by Wedding (₹ INR)"
+                subtitle="Mocha brown indicates earned revenue; muted lavender shows committed vendor, extra, and labour costs."
+                action={
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FAF9F7] px-3 py-1 text-xs font-medium text-[#615349] border border-[#E5E4E2]">
+                    <BarChart3 size={14} className="text-[#6F4E37]" />
+                    {chartData.length} weddings
+                  </span>
+                }
+              />
+              <div className="h-80 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="name" />
-                    <YAxis />
-                    <Tooltip formatter={(val) => `₹${Number(val).toLocaleString('en-IN')}`} />
-                    <Legend />
-                    <Bar dataKey="Revenue" fill="#165A46" />
-                    <Bar dataKey="Cost" fill="#A67C36" />
+                  <BarChart data={chartData} margin={{ top: 10, right: 16, left: 4, bottom: 20 }}>
+                    <CartesianGrid stroke="#E5E4E2" strokeDasharray="3 3" vertical={false} />
+                    <XAxis
+                      dataKey="name"
+                      tick={{ fill: '#615349', fontSize: 11 }}
+                      axisLine={{ stroke: '#E5E4E2' }}
+                      tickLine={false}
+                      minTickGap={16}
+                      angle={-18}
+                      textAnchor="end"
+                      height={56}
+                    />
+                    <YAxis
+                      width={92}
+                      tick={{ fill: '#615349', fontSize: 11 }}
+                      axisLine={false}
+                      tickLine={false}
+                      tickFormatter={(val: number) =>
+                        Math.abs(val) >= 100000
+                          ? `₹${(val / 100000).toFixed(1)}L`
+                          : `₹${Number(val).toLocaleString('en-IN')}`
+                      }
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#FFFFFF',
+                        borderColor: '#E5E4E2',
+                        borderRadius: '12px',
+                        color: '#29211C',
+                        boxShadow: '0 6px 20px rgba(41,33,28,0.08)',
+                      }}
+                      formatter={(val) => `₹${Number(val).toLocaleString('en-IN')}`}
+                    />
+                    <Legend wrapperStyle={{ fontSize: 12, color: '#615349', paddingTop: 8 }} />
+                    <Bar dataKey="Revenue" fill="#6F4E37" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="Cost" fill="#8A76A8" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-            </article>
+            </Card>
           )}
 
-          {/* Season P&L Table */}
-          <article className="card overflow-x-auto space-y-3">
-            <h2>Wedding profitability breakdown</h2>
+          <Card className="space-y-4">
+            <CardHeader
+              title="Wedding Profitability Breakdown"
+              subtitle="Click any couple name to inspect milestones, vendor reconciliation, and immutable ledger entries."
+            />
             {seasonRows.length === 0 ? (
-              <p className="text-sm opacity-75">No confirmed or completed weddings in this date range.</p>
+              <EmptyState
+                title="No weddings in selected season"
+                description="No confirmed or completed weddings match this date range. Adjust the season dates above."
+              />
             ) : (
-              <table>
-                <thead>
-                  <tr>
-                    <th>Wedding</th>
-                    <th>Stage</th>
-                    <th>Revenue</th>
-                    <th>Total Cost</th>
-                    <th>Profit</th>
-                    <th>Margin</th>
-                    <th>Client Due</th>
-                    <th>Vendor Due</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {seasonRows.map((row) => {
-                    const rowCost =
-                      row.vendor_cost_paise + row.internal_extra_cost_paise + row.labour_cost_paise
-                    return (
-                      <tr key={row.wedding_id}>
-                        <td>
-                          <Link className="font-medium" to={`/weddings/${row.wedding_id}/finance`}>
-                            {row.couple_name}
-                          </Link>
-                          <div className="text-xs opacity-75">
-                            {row.city} · {formatDateIST(row.start_date)}
-                          </div>
-                        </td>
-                        <td>
-                          <span className="capitalize text-xs">{row.status}</span>
-                          <div className="text-[11px] opacity-70">
+              <DataTable
+                headers={[
+                  'Wedding',
+                  'Stage',
+                  'Revenue',
+                  'Total Cost',
+                  'Profit',
+                  'Margin',
+                  'Client Due',
+                  'Vendor Due',
+                ]}
+              >
+                {seasonRows.map((row) => {
+                  const rowCost =
+                    row.vendor_cost_paise + row.internal_extra_cost_paise + row.labour_cost_paise
+                  return (
+                    <tr key={row.wedding_id} className="hover:bg-[#FAF9F7]">
+                      <td className="px-4 py-3">
+                        <Link
+                          className="font-semibold text-[#6F4E37] hover:underline"
+                          to={`/weddings/${row.wedding_id}/finance`}
+                        >
+                          {row.couple_name}
+                        </Link>
+                        <div className="mt-0.5 text-xs text-[#615349]">
+                          {row.city} • {formatDateIST(row.start_date)}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-col items-start gap-1">
+                          <Badge tone={statusTone(row.status)}>{row.status}</Badge>
+                          <span className="text-[11px] text-[#615349]">
                             {row.finalized ? 'Finalized' : 'Projected'}
-                          </div>
-                        </td>
-                        <td className="tabular-nums">{formatINR(row.revenue_paise)}</td>
-                        <td className="tabular-nums">{formatINR(rowCost)}</td>
-                        <td className={`tabular-nums font-semibold ${row.profit_paise < 0 ? 'text-red-800' : ''}`}>
-                          {formatINR(row.profit_paise)}
-                        </td>
-                        <td className="tabular-nums">
-                          {row.margin_pct !== null ? `${row.margin_pct.toFixed(1)}%` : '—'}
-                        </td>
-                        <td className="tabular-nums">{formatINR(row.receivable_paise)}</td>
-                        <td className="tabular-nums">{formatINR(row.vendor_outstanding_paise)}</td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 tabular-nums">{formatINR(row.revenue_paise)}</td>
+                      <td className="px-4 py-3 tabular-nums">{formatINR(rowCost)}</td>
+                      <td
+                        className={`px-4 py-3 font-semibold tabular-nums ${
+                          row.profit_paise < 0 ? 'text-[#A62626]' : 'text-[#29211C]'
+                        }`}
+                      >
+                        {formatINR(row.profit_paise)}
+                      </td>
+                      <td className="px-4 py-3 tabular-nums">
+                        {row.margin_pct !== null ? `${row.margin_pct.toFixed(1)}%` : '—'}
+                      </td>
+                      <td className="px-4 py-3 tabular-nums">{formatINR(row.receivable_paise)}</td>
+                      <td className="px-4 py-3 tabular-nums">{formatINR(row.vendor_outstanding_paise)}</td>
+                    </tr>
+                  )
+                })}
+              </DataTable>
             )}
-          </article>
+          </Card>
 
-          {/* Upcoming & Overdue Dues + Vendor Performance */}
           <div className="grid gap-6 lg:grid-cols-2">
-            <article className="card overflow-x-auto space-y-3">
-              <h2>Upcoming &amp; overdue dues ({upcomingDays}d)</h2>
+            <Card className="space-y-4">
+              <CardHeader
+                title={`Upcoming & Overdue Dues (${upcomingDays}d)`}
+                subtitle="Client milestone receivables and vendor invoice obligations due within horizon."
+              />
               {upcomingRecs.length === 0 && upcomingVendors.length === 0 ? (
-                <p className="text-sm opacity-75">No outstanding client or vendor dues in this window.</p>
+                <EmptyState
+                  title="No dues in window"
+                  description="No outstanding client receivables or vendor payables match this window."
+                />
               ) : (
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Side / Wedding</th>
-                      <th>Item</th>
-                      <th>Due</th>
-                      <th>Outstanding</th>
+                <DataTable headers={['Side / Wedding', 'Item', 'Due', 'Outstanding']}>
+                  {upcomingRecs.map((rec) => (
+                    <tr key={`rec-${rec.target_id}`} className="hover:bg-[#FAF9F7]">
+                      <td className="px-4 py-3 text-xs">
+                        <Badge tone="lavender" className="mr-1.5">
+                          Client
+                        </Badge>
+                        <Link
+                          className="font-medium text-[#6F4E37] hover:underline"
+                          to={`/weddings/${rec.wedding_id}/finance`}
+                        >
+                          {coupleByWeddingId.get(rec.wedding_id) ?? rec.wedding_id.slice(0, 8)}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-3 text-sm">{rec.label}</td>
+                      <td className="px-4 py-3 text-xs">
+                        <div>{formatDateIST(rec.due_on)}</div>
+                        <Badge tone={statusTone(rec.status)} className="mt-1">
+                          {rec.status}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-3 font-semibold tabular-nums">
+                        {formatINR(rec.outstanding_paise)}
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {upcomingRecs.map((rec) => (
-                      <tr key={`rec-${rec.target_id}`}>
-                        <td className="text-xs">
-                          <span className="font-medium">Client</span> ·{' '}
-                          <Link to={`/weddings/${rec.wedding_id}/finance`}>
-                            {coupleByWeddingId.get(rec.wedding_id) ?? rec.wedding_id.slice(0, 8)}
-                          </Link>
-                        </td>
-                        <td className="text-sm">{rec.label}</td>
-                        <td className="text-xs">{formatDateIST(rec.due_on)} ({rec.status})</td>
-                        <td className="tabular-nums font-semibold">{formatINR(rec.outstanding_paise)}</td>
-                      </tr>
-                    ))}
-                    {upcomingVendors.map((vb) => (
-                      <tr key={`ven-${vb.award_id}`}>
-                        <td className="text-xs">
-                          <span className="font-medium">Vendor</span> ·{' '}
-                          <Link to={`/weddings/${vb.wedding_id}/finance`}>
-                            {coupleByWeddingId.get(vb.wedding_id) ?? vb.wedding_id.slice(0, 8)}
-                          </Link>
-                        </td>
-                        <td className="text-sm">
-                          Invoice: {vb.invoice_status}
-                          {vb.invoice_status !== 'approved' ? ' (forecast)' : ''}
-                        </td>
-                        <td className="text-xs">{formatDateIST(vb.due_on)}</td>
-                        <td className="tabular-nums font-semibold">{formatINR(vb.outstanding_paise)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                  ))}
+                  {upcomingVendors.map((vb) => (
+                    <tr key={`ven-${vb.award_id}`} className="hover:bg-[#FAF9F7]">
+                      <td className="px-4 py-3 text-xs">
+                        <Badge tone="mocha" className="mr-1.5">
+                          Vendor
+                        </Badge>
+                        <Link
+                          className="font-medium text-[#6F4E37] hover:underline"
+                          to={`/weddings/${vb.wedding_id}/finance`}
+                        >
+                          {coupleByWeddingId.get(vb.wedding_id) ?? vb.wedding_id.slice(0, 8)}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-3 text-sm">
+                        Invoice: <span className="capitalize">{vb.invoice_status}</span>
+                        {vb.invoice_status !== 'approved' ? ' (forecast)' : ''}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-[#615349]">{formatDateIST(vb.due_on)}</td>
+                      <td className="px-4 py-3 font-semibold tabular-nums">
+                        {formatINR(vb.outstanding_paise)}
+                      </td>
+                    </tr>
+                  ))}
+                </DataTable>
               )}
-            </article>
+            </Card>
 
-            <article className="card overflow-x-auto space-y-3">
-              <h2>Vendor performance (awarded weddings)</h2>
+            <Card className="space-y-4">
+              <CardHeader
+                title="Vendor Performance (Awarded Weddings)"
+                subtitle="Check-in punctuality and live operations incident tracking."
+              />
               {vendorPerf.length === 0 ? (
-                <p className="text-sm opacity-75">No awarded vendor activity in this date range.</p>
+                <EmptyState
+                  title="No awarded vendor activity"
+                  description="Award vendor slots on confirmed weddings to track reliability metrics."
+                />
               ) : (
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Vendor</th>
-                      <th>Awards</th>
-                      <th>Checked in</th>
-                      <th>On-time %</th>
-                      <th>Incidents</th>
+                <DataTable headers={['Vendor', 'Awards', 'Checked in', 'On-time %', 'Incidents']}>
+                  {vendorPerf.map((vp) => (
+                    <tr key={vp.vendor_id} className="hover:bg-[#FAF9F7]">
+                      <td className="px-4 py-3 font-semibold text-[#29211C]">{vp.name}</td>
+                      <td className="px-4 py-3 tabular-nums">{vp.awarded_count}</td>
+                      <td className="px-4 py-3 tabular-nums">{vp.checked_in_count}</td>
+                      <td className="px-4 py-3 tabular-nums">
+                        {vp.on_time_pct !== null ? (
+                          <Badge tone={vp.on_time_pct >= 80 ? 'mocha' : 'warning'}>
+                            {vp.on_time_pct.toFixed(0)}%
+                          </Badge>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className="px-4 py-3 tabular-nums">
+                        <Badge tone={vp.incident_count > 0 ? 'danger' : 'neutral'}>
+                          {vp.incident_count}
+                        </Badge>
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {vendorPerf.map((vp) => (
-                      <tr key={vp.vendor_id}>
-                        <td className="font-medium">{vp.name}</td>
-                        <td className="tabular-nums">{vp.awarded_count}</td>
-                        <td className="tabular-nums">{vp.checked_in_count}</td>
-                        <td className="tabular-nums">
-                          {vp.on_time_pct !== null ? `${vp.on_time_pct.toFixed(0)}%` : '—'}
-                        </td>
-                        <td className="tabular-nums">{vp.incident_count}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                  ))}
+                </DataTable>
               )}
-            </article>
+            </Card>
           </div>
         </>
       )}
-    </section>
+    </div>
   )
 }

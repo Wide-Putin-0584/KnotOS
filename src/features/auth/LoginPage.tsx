@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'
+import { AlertBanner, Button, Field, Input } from '../../components/ui'
 import { supabase } from '../../lib/supabase'
 
 export default function LoginPage() {
@@ -10,23 +11,109 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+
   if (session) return <Navigate to="/" replace />
   if (!configured || !supabase) return <Navigate to="/setup" replace />
 
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); setError('')
+    event.preventDefault()
+    setBusy(true)
+    setError('')
     const { error: authError } = await supabase!.auth.signInWithPassword({ email, password })
-    if (authError) setError(authError.message)
-    else { const target = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname; window.location.assign(target || '/') }
+    if (authError) {
+      setError(authError.message)
+    } else {
+      const target = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname
+      window.location.assign(target || '/')
+    }
     setBusy(false)
   }
 
-  return <main className="grid min-h-screen place-items-center bg-slate-50 p-6"><form onSubmit={submit} className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-    <p className="text-sm font-semibold uppercase tracking-widest text-indigo-700">KnotOS</p><h1 className="mt-3 text-2xl font-semibold text-slate-900">Welcome back</h1><p className="mt-2 text-sm text-slate-500">Sign in to your workspace.</p>
-    <label className="mt-7 block text-sm font-medium text-slate-700">Email<input required type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" /></label>
-    <label className="mt-4 block text-sm font-medium text-slate-700">Password<input required type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100" /></label>
-    {error && <p role="alert" className="mt-4 text-sm text-rose-600">{error}</p>}
-    <button disabled={busy} className="mt-6 w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">{busy ? 'Signing in…' : 'Sign in'}</button>
-    <Link to="/setup" className="mt-5 block text-center text-xs text-slate-500 hover:text-slate-800">Setup help</Link>
-  </form></main>
+  return (
+    <main className="grid min-h-screen place-items-center bg-[#FAF9F7] p-4 sm:p-6">
+      <div className="grid w-full max-w-4xl overflow-hidden rounded-3xl border border-[#E5E4E2] bg-white shadow-[0_14px_40px_rgba(41,33,28,0.08)] md:grid-cols-12">
+        <div className="relative hidden flex-col justify-between bg-[#E6E0F0] p-8 md:col-span-5 md:flex">
+          <div className="space-y-2">
+            <img
+              src="/assets/seven-knot-logo.png"
+              alt="Seven Knot"
+              className="h-20 w-auto rounded-2xl bg-[#FAF9F7] p-2.5 shadow-xs"
+            />
+            <p className="font-caps pt-3 text-sm tracking-[0.22em] text-[#6F4E37] uppercase">
+              The Royal Knot
+            </p>
+            <h2 className="font-editorial text-2xl font-semibold text-[#29211C]">
+              Every celebration, thoughtfully orchestrated.
+            </h2>
+          </div>
+
+          <div className="mt-6 overflow-hidden rounded-2xl border border-[#D6CBE8]">
+            <img
+              src="/assets/hero-floral-arch.jpg"
+              alt="Wedding floral ceremony arch"
+              className="h-44 w-full object-cover"
+            />
+          </div>
+
+          <p className="mt-4 text-xs text-[#615349]">Jaipur · Udaipur · Agency Staff Portal</p>
+        </div>
+
+        <form onSubmit={submit} className="flex flex-col justify-center p-7 sm:p-10 md:col-span-7">
+          <div className="mb-4 flex items-center gap-3 md:hidden">
+            <img src="/assets/seven-knot-logo.png" alt="Seven Knot" className="h-12 w-auto" />
+            <div>
+              <div className="font-caps text-xs tracking-[0.2em] text-[#6F4E37] uppercase">
+                The Royal Knot
+              </div>
+              <div className="font-editorial text-lg font-semibold text-[#29211C]">Seven Knot</div>
+            </div>
+          </div>
+
+          <p className="font-caps text-sm tracking-[0.2em] text-[#6F4E37] uppercase">
+            Staff Workspace
+          </p>
+          <h1 className="mt-1 font-editorial text-3xl font-semibold text-[#29211C]">Welcome back</h1>
+          <p className="mt-1.5 text-sm text-[#615349]">
+            Sign in with your Seven Knot agency credentials to manage weddings, vendors, guests, and finances.
+          </p>
+
+          <div className="mt-6 space-y-4">
+            <Field label="Staff email">
+              <Input
+                required
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="planner@theroyalknot.example"
+              />
+            </Field>
+
+            <Field label="Password">
+              <Input
+                required
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </Field>
+
+            {error && <AlertBanner tone="danger">{error}</AlertBanner>}
+
+            <Button type="submit" size="lg" disabled={busy} className="w-full">
+              {busy ? 'Signing in…' : 'Sign in to Seven Knot'}
+            </Button>
+          </div>
+
+          <Link
+            to="/setup"
+            className="mt-5 block text-center text-xs font-medium text-[#615349] no-underline hover:text-[#6F4E37] hover:underline"
+          >
+            Workspace setup help
+          </Link>
+        </form>
+      </div>
+    </main>
+  )
 }

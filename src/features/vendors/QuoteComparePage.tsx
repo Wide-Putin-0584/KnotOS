@@ -1,6 +1,22 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useOutletContext, useParams } from 'react-router-dom'
 import { Award as AwardIcon, CheckCircle2, FileText, Plus, Trash2, Upload } from 'lucide-react'
+import {
+  AlertBanner,
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  DataTable,
+  EmptyState,
+  ErrorState,
+  Field,
+  Input,
+  LoadingSkeleton,
+  Select,
+  statusTone,
+  Textarea,
+} from '../../components/ui'
 import type { WeddingOutletContext } from '../../layouts/WeddingLayout'
 import { getAgreement } from '../crm/service'
 import { formatDateIST, formatDateTimeIST } from '../../lib/dates'
@@ -38,7 +54,6 @@ export default function QuoteComparePage() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
 
-  // Form state for adding/updating a quotation
   const [vendorId, setVendorId] = useState('')
   const [quoteStatus, setQuoteStatus] = useState<'requested' | 'received'>('received')
   const [totalInr, setTotalInr] = useState('')
@@ -51,7 +66,6 @@ export default function QuoteComparePage() {
   const [uploadingPdf, setUploadingPdf] = useState(false)
   const [lines, setLines] = useState<LineDraft[]>([])
 
-  // Quick-add vendor inside quotation screen
   const [quickVendorOpen, setQuickVendorOpen] = useState(false)
   const [quickVendorName, setQuickVendorName] = useState('')
   const [quickVendorPhone, setQuickVendorPhone] = useState('')
@@ -243,9 +257,7 @@ export default function QuoteComparePage() {
 
       const parsedLines: QuoteLine[] = []
       for (const item of lines) {
-        if (!item.label.trim()) {
-          throw new AppError('VALIDATION', 'Every line item requires a label.')
-        }
+        if (!item.label.trim()) throw new AppError('VALIDATION', 'Every line item requires a label.')
         const qty = Number(item.qty)
         if (!Number.isSafeInteger(qty) || qty <= 0) {
           throw new AppError('VALIDATION', `Invalid quantity for "${item.label}".`)
@@ -260,11 +272,8 @@ export default function QuoteComparePage() {
 
       if (quoteStatus === 'received') {
         if (totalPaise === null || totalPaise <= 0) {
-          if (parsedLines.length > 0) {
-            totalPaise = computeLineItemsSum(parsedLines)
-          } else if (perPlatePaise && guestBaseline) {
-            totalPaise = perPlatePaise * guestBaseline
-          }
+          if (parsedLines.length > 0) totalPaise = computeLineItemsSum(parsedLines)
+          else if (perPlatePaise && guestBaseline) totalPaise = perPlatePaise * guestBaseline
         }
         if (totalPaise === null || totalPaise <= 0) {
           throw new AppError('VALIDATION', 'Received quotations require a positive total amount.')
@@ -331,20 +340,15 @@ export default function QuoteComparePage() {
     }
   }
 
-  if (loading) {
-    return (
-      <section className="card">
-        <p>Loading quotation comparison…</p>
-      </section>
-    )
-  }
-
+  if (loading) return <LoadingSkeleton rows={5} label="Loading quotation comparison" />
   if (loadError || !slot) {
     return (
-      <section className="card space-y-3">
-        <p role="alert" className="text-red-700">{loadError || 'Vendor slot not found.'}</p>
-        <Link to={`/weddings/${weddingId}/vendors`}>← Return to Vendor sourcing</Link>
-      </section>
+      <div className="space-y-3">
+        <ErrorState message={loadError || 'Vendor slot not found.'} onRetry={() => void loadAll()} />
+        <Link to={`/weddings/${weddingId}/vendors`} className="text-sm font-medium text-[#6F4E37] no-underline hover:underline">
+          ← Return to Vendor sourcing
+        </Link>
+      </div>
     )
   }
 
@@ -353,91 +357,87 @@ export default function QuoteComparePage() {
 
   return (
     <section className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
-          <Link to={`/weddings/${weddingId}/vendors`} className="text-sm">← Back to Vendor sourcing</Link>
-          <h1>{slot.label}</h1>
-          <p className="text-sm opacity-75">
+          <Link to={`/weddings/${weddingId}/vendors`} className="text-xs font-semibold uppercase tracking-wider text-[#6F4E37] no-underline hover:underline">
+            ← Back to Vendor sourcing
+          </Link>
+          <h2 className="font-editorial text-2xl font-semibold text-[#29211C]">{slot.label}</h2>
+          <p className="text-sm text-[#615349]">
             Category: <span className="capitalize">{slot.category}</span>
             {guestBaseline ? ` · Reference headcount: ${guestBaseline} guests` : ''}
           </p>
         </div>
         {award && (
-          <div className="rounded-lg border border-emerald-700/30 bg-emerald-50 px-4 py-3 text-sm">
-            <div className="inline-flex items-center gap-1.5 font-semibold text-emerald-900">
-              <AwardIcon size={16} /> Awarded to {winningVendor?.name ?? 'Selected vendor'}
+          <div className="rounded-2xl border border-[#D6CBE8] bg-[#F4F1F9] px-4 py-3 text-sm">
+            <div className="inline-flex items-center gap-1.5 font-semibold text-[#29211C]">
+              <AwardIcon size={16} className="text-[#6F4E37]" /> Awarded to {winningVendor?.name ?? 'Selected vendor'}
             </div>
-            <div className="tabular-nums">
-              Agreed baseline: <strong>{formatINR(award.agreed_paise)}</strong> · Due {formatDateIST(award.payment_due_on)}
+            <div className="tabular-nums text-[#615349]">
+              Agreed baseline: <strong className="text-[#29211C]">{formatINR(award.agreed_paise)}</strong> · Due{' '}
+              {formatDateIST(award.payment_due_on)}
             </div>
           </div>
         )}
       </div>
 
       {!agreementSigned && (
-        <div role="status" className="card border-amber-600/30 bg-amber-50/70 text-sm">
+        <AlertBanner tone="warning">
           Signed client agreement is required before awarding a vendor or opening private PDF attachments.{' '}
-          <Link to={`/weddings/${weddingId}/agreement`}>Open agreement →</Link>
-        </div>
+          <Link to={`/weddings/${weddingId}/agreement`} className="font-semibold text-[#6F4E37] underline">
+            Open agreement →
+          </Link>
+        </AlertBanner>
       )}
 
-      {actionError && <p role="alert" className="card border-red-700/30 bg-red-50 text-sm text-red-800">{actionError}</p>}
-      {actionMessage && <p role="status" className="card border-emerald-700/30 bg-emerald-50 text-sm text-emerald-900">{actionMessage}</p>}
+      {actionError && <AlertBanner tone="danger">{actionError}</AlertBanner>}
+      {actionMessage && <AlertBanner tone="success">{actionMessage}</AlertBanner>}
 
-      {/* Side-by-side cards */}
       {quotes.length === 0 ? (
-        <div className="card">
-          <p className="text-sm">No quotations recorded for this slot yet. Add a quotation request or received offer below.</p>
-        </div>
+        <EmptyState
+          title="No quotations recorded yet"
+          description="Use the form below to request or enter quotations for side-by-side comparison."
+        />
       ) : (
         <>
           <div className="grid gap-4 md:grid-cols-3">
             {quotes.map((q) => {
               const vendor = vendorById.get(q.vendor_id)
               const isWinner = award?.quote_id === q.id || q.status === 'selected'
-              const isLowest = !award && q.status === 'received' && q.total_paise !== null && q.total_paise === lowestTotal
+              const isLowest =
+                !award && q.status === 'received' && q.total_paise !== null && q.total_paise === lowestTotal
               const canSelect = !award && agreementSigned && q.status === 'received' && Boolean(q.total_paise)
 
               return (
-                <article
+                <Card
                   key={q.id}
-                  className={`card flex flex-col justify-between gap-4 ${isWinner ? 'border-emerald-700 ring-1 ring-emerald-700/30' : ''}`}
+                  className={`flex flex-col justify-between gap-4 ${
+                    isWinner ? 'border-[#6F4E37] ring-2 ring-[#6F4E37]/20' : ''
+                  }`}
                 >
                   <div className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span
-                        className={`rounded px-2 py-0.5 font-medium uppercase tracking-wide ${
-                          q.status === 'selected'
-                            ? 'bg-emerald-100 text-emerald-900'
-                            : q.status === 'received'
-                              ? 'bg-sky-100 text-sky-900'
-                              : q.status === 'closed'
-                                ? 'bg-stone-200 text-stone-700'
-                                : 'bg-amber-100 text-amber-900'
-                        }`}
-                      >
-                        {q.status}
-                      </span>
-                      {isLowest && (
-                        <span className="rounded bg-emerald-100 px-2 py-0.5 font-medium text-emerald-900">
-                          Lowest quote
-                        </span>
-                      )}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Badge tone={statusTone(q.status)}>{q.status}</Badge>
+                      {isLowest && <Badge tone="lavender">Lowest quote</Badge>}
                     </div>
 
                     <div>
-                      <h2>{vendor?.name ?? 'Vendor'}</h2>
-                      <p className="text-xs opacity-75">
+                      <h3 className="font-editorial text-xl font-semibold text-[#29211C]">
+                        {vendor?.name ?? 'Vendor'}
+                      </h3>
+                      <p className="text-xs text-[#615349]">
                         {[vendor?.contact_name, vendor?.phone].filter(Boolean).join(' · ') || 'No contact recorded'}
                       </p>
                     </div>
 
-                    <div className="rounded border bg-white p-3 space-y-1">
-                      <div className="text-xs uppercase opacity-70">Total quoted price</div>
-                      <div className="text-2xl font-semibold tabular-nums">
+                    <div className="rounded-xl border border-[#E5E4E2] bg-[#FAF9F7] p-3.5 space-y-1">
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-[#615349]">
+                        Total quoted price
+                      </div>
+                      <div className="text-2xl font-bold text-[#29211C] tabular-nums">
                         {q.total_paise ? formatINR(q.total_paise) : 'Pending quote'}
                       </div>
-                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs opacity-80 tabular-nums">
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#615349] tabular-nums">
                         <span>Per plate: {q.per_plate_paise ? formatINR(q.per_plate_paise) : '—'}</span>
                         <span>Overtime/hr: {q.overtime_hour_paise ? formatINR(q.overtime_hour_paise) : '—'}</span>
                       </div>
@@ -445,351 +445,324 @@ export default function QuoteComparePage() {
 
                     <dl className="space-y-2 text-sm">
                       <div>
-                        <dt className="text-xs font-semibold uppercase opacity-70">Menu / Scope</dt>
-                        <dd className="whitespace-pre-wrap">{q.menu || '—'}</dd>
+                        <dt className="text-[11px] font-semibold uppercase text-[#615349]">Menu / Scope</dt>
+                        <dd className="whitespace-pre-wrap text-[#29211C]">{q.menu || '—'}</dd>
                       </div>
                       <div>
-                        <dt className="text-xs font-semibold uppercase opacity-70">Inclusions</dt>
-                        <dd className="whitespace-pre-wrap">{q.inclusions || '—'}</dd>
+                        <dt className="text-[11px] font-semibold uppercase text-[#615349]">Inclusions</dt>
+                        <dd className="whitespace-pre-wrap text-[#29211C]">{q.inclusions || '—'}</dd>
                       </div>
                       <div>
-                        <dt className="text-xs font-semibold uppercase opacity-70">Exclusions</dt>
-                        <dd className="whitespace-pre-wrap">{q.exclusions || '—'}</dd>
+                        <dt className="text-[11px] font-semibold uppercase text-[#615349]">Exclusions</dt>
+                        <dd className="whitespace-pre-wrap text-[#29211C]">{q.exclusions || '—'}</dd>
                       </div>
                     </dl>
 
                     {q.pdf_path && (
-                      <button
-                        type="button"
+                      <Button
+                        variant="secondary"
+                        size="sm"
                         disabled={!agreementSigned || openingPdfId === q.id}
                         onClick={() => void handleOpenPdf(q)}
-                        className="inline-flex items-center gap-1.5 text-xs"
                       >
                         <FileText size={14} />
                         {openingPdfId === q.id ? 'Opening PDF…' : 'View quotation PDF'}
-                      </button>
+                      </Button>
                     )}
                   </div>
 
-                  <div className="flex flex-wrap gap-2 border-t pt-3">
+                  <div className="flex flex-wrap gap-2 border-t border-[#E5E4E2] pt-3">
                     {!award && (
-                      <button
-                        type="button"
+                      <Button
                         disabled={!canSelect || selectingId !== null}
                         onClick={() => void handleSelectWinner(q.id)}
                       >
-                        {selectingId === q.id
-                          ? 'Selecting…'
-                          : isWinner
-                            ? 'Selected'
-                            : `Select ${vendor?.name ?? 'winner'}`}
-                      </button>
+                        {selectingId === q.id ? 'Selecting…' : `Select ${vendor?.name ?? 'winner'}`}
+                      </Button>
                     )}
                     {!award && (q.status === 'requested' || q.status === 'received') && (
-                      <button type="button" onClick={() => loadQuoteIntoForm(q)}>
+                      <Button variant="secondary" onClick={() => loadQuoteIntoForm(q)}>
                         Edit quote
-                      </button>
+                      </Button>
                     )}
                     {isWinner && (
-                      <span className="inline-flex items-center gap-1 text-sm font-medium text-emerald-800">
+                      <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#6F4E37]">
                         <CheckCircle2 size={16} /> Winning quotation locked ({formatDateTimeIST(award?.selected_at)})
                       </span>
                     )}
                   </div>
-                </article>
+                </Card>
               )
             })}
           </div>
 
-          {/* Side-by-side normalized line-item comparison table */}
-          <div className="card overflow-x-auto space-y-3">
-            <h2>Side-by-side breakdown</h2>
-            <table>
-              <thead>
-                <tr>
-                  <th>Comparison dimension</th>
-                  {quotes.map((q) => (
-                    <th key={q.id}>{vendorById.get(q.vendor_id)?.name ?? 'Vendor'}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td className="font-medium">Status</td>
-                  {quotes.map((q) => (
-                    <td key={q.id} className="capitalize">{q.status}</td>
-                  ))}
-                </tr>
-                <tr>
-                  <td className="font-medium">Total agreed / quoted</td>
-                  {quotes.map((q) => (
-                    <td key={q.id} className="font-semibold tabular-nums">
-                      {q.total_paise ? formatINR(q.total_paise) : '—'}
-                    </td>
-                  ))}
-                </tr>
-                <tr>
-                  <td className="font-medium">Per plate (informational)</td>
-                  {quotes.map((q) => (
-                    <td key={q.id} className="tabular-nums">
-                      {q.per_plate_paise ? formatINR(q.per_plate_paise) : '—'}
-                    </td>
-                  ))}
-                </tr>
-                <tr>
-                  <td className="font-medium">Overtime / hour</td>
-                  {quotes.map((q) => (
-                    <td key={q.id} className="tabular-nums">
-                      {q.overtime_hour_paise ? formatINR(q.overtime_hour_paise) : '—'}
-                    </td>
-                  ))}
-                </tr>
-                {uniqueLineLabels.map((label) => (
-                  <tr key={label}>
-                    <td>{label}</td>
-                    {quotes.map((q) => {
-                      const found = q.line_items.find((item) => item.label.trim() === label)
-                      return (
-                        <td key={q.id} className="tabular-nums text-sm">
-                          {found ? (
-                            <>
-                              {formatINR(found.qty * found.unit_paise)}
-                              {found.qty > 1 ? ` (${found.qty} × ${formatINR(found.unit_paise)})` : ''}
-                            </>
-                          ) : (
-                            '—'
-                          )}
-                        </td>
-                      )
-                    })}
-                  </tr>
+          <Card className="space-y-3">
+            <CardHeader title="Side-by-Side Breakdown" subtitle="Normalized line items and commercial terms" />
+            <DataTable
+              headers={[
+                'Comparison dimension',
+                ...quotes.map((q) => vendorById.get(q.vendor_id)?.name ?? 'Vendor'),
+              ]}
+            >
+              <tr>
+                <td className="px-4 py-3 font-medium">Status</td>
+                {quotes.map((q) => (
+                  <td key={q.id} className="px-4 py-3">
+                    <Badge tone={statusTone(q.status)}>{q.status}</Badge>
+                  </td>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </tr>
+              <tr>
+                <td className="px-4 py-3 font-medium">Total agreed / quoted</td>
+                {quotes.map((q) => (
+                  <td key={q.id} className="px-4 py-3 font-bold tabular-nums">
+                    {q.total_paise ? formatINR(q.total_paise) : '—'}
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <td className="px-4 py-3 font-medium">Per plate (informational)</td>
+                {quotes.map((q) => (
+                  <td key={q.id} className="px-4 py-3 tabular-nums">
+                    {q.per_plate_paise ? formatINR(q.per_plate_paise) : '—'}
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <td className="px-4 py-3 font-medium">Overtime / hour</td>
+                {quotes.map((q) => (
+                  <td key={q.id} className="px-4 py-3 tabular-nums">
+                    {q.overtime_hour_paise ? formatINR(q.overtime_hour_paise) : '—'}
+                  </td>
+                ))}
+              </tr>
+              {uniqueLineLabels.map((label) => (
+                <tr key={label}>
+                  <td className="px-4 py-3">{label}</td>
+                  {quotes.map((q) => {
+                    const found = q.line_items.find((item) => item.label.trim() === label)
+                    return (
+                      <td key={q.id} className="px-4 py-3 text-sm tabular-nums">
+                        {found ? (
+                          <>
+                            {formatINR(found.qty * found.unit_paise)}
+                            {found.qty > 1 ? ` (${found.qty} × ${formatINR(found.unit_paise)})` : ''}
+                          </>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+            </DataTable>
+          </Card>
         </>
       )}
 
-      {/* Save / Request Quotation Form */}
       {!award && (
-        <form className="card grid gap-4 sm:grid-cols-2" onSubmit={handleSaveQuote}>
-          <div className="col-span-full flex flex-wrap items-center justify-between gap-2">
-            <h2>Request or record quotation</h2>
-            <button type="button" onClick={() => setQuickVendorOpen((v) => !v)}>
-              {quickVendorOpen ? 'Close quick-add' : '+ Quick-add vendor'}
-            </button>
-          </div>
-
-          {quickVendorOpen && (
-            <div className="col-span-full grid gap-3 rounded border bg-stone-50 p-4 sm:grid-cols-3">
-              <label>
-                New {slot.category} vendor name
-                <input
-                  value={quickVendorName}
-                  onChange={(e) => setQuickVendorName(e.target.value)}
-                  placeholder="Vendor name"
-                />
-              </label>
-              <label>
-                Phone
-                <input
-                  value={quickVendorPhone}
-                  onChange={(e) => setQuickVendorPhone(e.target.value)}
-                  placeholder="Optional phone"
-                />
-              </label>
-              <div className="flex items-end">
-                <button type="button" onClick={() => void handleQuickVendorCreate()}>
-                  Add to directory
-                </button>
-              </div>
+        <Card>
+          <form className="grid gap-4 sm:grid-cols-2" onSubmit={handleSaveQuote}>
+            <div className="col-span-full flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-editorial text-xl font-semibold">Request or Record Quotation</h3>
+              <Button variant="lavender" size="sm" onClick={() => setQuickVendorOpen((v) => !v)}>
+                {quickVendorOpen ? 'Close quick-add' : '+ Quick-add vendor'}
+              </Button>
             </div>
-          )}
 
-          <label>
-            Vendor *
-            <select required value={vendorId} onChange={(e) => setVendorId(e.target.value)}>
-              {!sortedVendors.length && <option value="">Create a vendor first</option>}
-              {sortedVendors.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name} ({v.category})
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label>
-            Quotation status *
-            <select
-              value={quoteStatus}
-              onChange={(e) => setQuoteStatus(e.target.value as 'requested' | 'received')}
-            >
-              <option value="received">Received (with pricing)</option>
-              <option value="requested">Requested (awaiting vendor quote)</option>
-            </select>
-          </label>
-
-          {quoteStatus === 'received' && (
-            <>
-              <label>
-                Per-plate rate (₹ INR, optional)
-                <input
-                  value={perPlateInr}
-                  onChange={(e) => setPerPlateInr(e.target.value)}
-                  placeholder="e.g. 1650"
-                />
-              </label>
-
-              <label>
-                Extra-hour / overtime charge (₹ INR/hr, optional)
-                <input
-                  value={overtimeInr}
-                  onChange={(e) => setOvertimeInr(e.target.value)}
-                  placeholder="e.g. 35000"
-                />
-              </label>
-
-              <div className="sm:col-span-2 flex flex-wrap items-end gap-3">
-                <label className="flex-1 min-w-[220px]">
-                  Total quotation price (₹ INR) *
-                  <input
-                    required
-                    value={totalInr}
-                    onChange={(e) => setTotalInr(e.target.value)}
-                    placeholder="e.g. 660000"
+            {quickVendorOpen && (
+              <div className="col-span-full grid gap-3 rounded-xl border border-[#E5E4E2] bg-[#FAF9F7] p-4 sm:grid-cols-3">
+                <Field label={`New ${slot.category} vendor name`}>
+                  <Input
+                    value={quickVendorName}
+                    onChange={(e) => setQuickVendorName(e.target.value)}
+                    placeholder="Vendor name"
                   />
-                </label>
-                {guestBaseline && (
-                  <button type="button" onClick={applyPerPlateTotal}>
-                    Calculate {guestBaseline} × per-plate
-                  </button>
-                )}
-                {lines.length > 0 && (
-                  <button type="button" onClick={applyLinesTotal}>
-                    Use line-items sum
-                  </button>
-                )}
+                </Field>
+                <Field label="Phone">
+                  <Input
+                    value={quickVendorPhone}
+                    onChange={(e) => setQuickVendorPhone(e.target.value)}
+                    placeholder="Optional phone"
+                  />
+                </Field>
+                <div className="flex items-end">
+                  <Button variant="secondary" onClick={() => void handleQuickVendorCreate()}>
+                    Add to directory
+                  </Button>
+                </div>
               </div>
+            )}
 
-              {/* Structured line items */}
-              <div className="sm:col-span-2 space-y-2 rounded border p-4 bg-white">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="text-sm font-semibold">Structured line items (optional)</h3>
-                    <p className="text-xs opacity-70">
-                      When line items are provided, their total must match the total quotation price.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setLines((prev) => [...prev, { label: '', qty: '1', unitInr: '' }])}
-                  >
-                    <span className="inline-flex items-center gap-1"><Plus size={14} /> Add line item</span>
-                  </button>
+            <Field label="Vendor *">
+              <Select required value={vendorId} onChange={(e) => setVendorId(e.target.value)}>
+                {!sortedVendors.length && <option value="">Create a vendor first</option>}
+                {sortedVendors.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name} ({v.category})
+                  </option>
+                ))}
+              </Select>
+            </Field>
+
+            <Field label="Quotation status *">
+              <Select
+                value={quoteStatus}
+                onChange={(e) => setQuoteStatus(e.target.value as 'requested' | 'received')}
+              >
+                <option value="received">Received (with pricing)</option>
+                <option value="requested">Requested (awaiting vendor quote)</option>
+              </Select>
+            </Field>
+
+            {quoteStatus === 'received' && (
+              <>
+                <Field label="Per-plate rate (₹ INR, optional)">
+                  <Input value={perPlateInr} onChange={(e) => setPerPlateInr(e.target.value)} placeholder="e.g. 1650" />
+                </Field>
+
+                <Field label="Extra-hour / overtime charge (₹ INR/hr, optional)">
+                  <Input value={overtimeInr} onChange={(e) => setOvertimeInr(e.target.value)} placeholder="e.g. 35000" />
+                </Field>
+
+                <div className="sm:col-span-2 flex flex-wrap items-end gap-3">
+                  <Field label="Total quotation price (₹ INR) *" className="min-w-[220px] flex-1">
+                    <Input required value={totalInr} onChange={(e) => setTotalInr(e.target.value)} placeholder="e.g. 660000" />
+                  </Field>
+                  {guestBaseline && (
+                    <Button variant="secondary" onClick={applyPerPlateTotal}>
+                      Calculate {guestBaseline} × per-plate
+                    </Button>
+                  )}
+                  {lines.length > 0 && (
+                    <Button variant="secondary" onClick={applyLinesTotal}>
+                      Use line-items sum
+                    </Button>
+                  )}
                 </div>
 
-                {lines.map((line, idx) => (
-                  <div key={idx} className="grid gap-2 sm:grid-cols-12 items-end">
-                    <label className="sm:col-span-5">
-                      Item label
-                      <input
-                        required
-                        value={line.label}
-                        onChange={(e) =>
-                          setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, label: e.target.value } : r)))
-                        }
-                        placeholder="e.g. Food & Counters, Service Staff"
-                      />
-                    </label>
-                    <label className="sm:col-span-2">
-                      Qty
-                      <input
-                        required
-                        type="number"
-                        min={1}
-                        step={1}
-                        value={line.qty}
-                        onChange={(e) =>
-                          setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, qty: e.target.value } : r)))
-                        }
-                      />
-                    </label>
-                    <label className="sm:col-span-4">
-                      Unit price (₹ INR)
-                      <input
-                        required
-                        value={line.unitInr}
-                        onChange={(e) =>
-                          setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, unitInr: e.target.value } : r)))
-                        }
-                        placeholder="e.g. 1650"
-                      />
-                    </label>
-                    <div className="sm:col-span-1">
-                      <button
-                        type="button"
-                        aria-label="Remove line item"
-                        onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}
-                      >
-                        <Trash2 size={14} />
-                      </button>
+                <div className="sm:col-span-2 space-y-3 rounded-xl border border-[#E5E4E2] bg-[#FAF9F7] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="text-sm font-semibold text-[#29211C]">Structured line items (optional)</h4>
+                      <p className="text-xs text-[#615349]">
+                        When line items are provided, their total must match the total quotation price.
+                      </p>
                     </div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setLines((prev) => [...prev, { label: '', qty: '1', unitInr: '' }])}
+                    >
+                      <Plus size={14} /> Add line item
+                    </Button>
                   </div>
-                ))}
-              </div>
-            </>
-          )}
 
-          <label className="sm:col-span-2">
-            Menu / deliverables
-            <textarea
-              rows={2}
-              value={menu}
-              onChange={(e) => setMenu(e.target.value)}
-              placeholder="Courses, live counters, equipment list, crew size…"
-            />
-          </label>
+                  {lines.map((line, idx) => (
+                    <div key={idx} className="grid gap-2 sm:grid-cols-12 items-end">
+                      <Field label="Item label" className="sm:col-span-5">
+                        <Input
+                          required
+                          value={line.label}
+                          onChange={(e) =>
+                            setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, label: e.target.value } : r)))
+                          }
+                          placeholder="e.g. Food & Counters"
+                        />
+                      </Field>
+                      <Field label="Qty" className="sm:col-span-2">
+                        <Input
+                          required
+                          type="number"
+                          min={1}
+                          step={1}
+                          value={line.qty}
+                          onChange={(e) =>
+                            setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, qty: e.target.value } : r)))
+                          }
+                        />
+                      </Field>
+                      <Field label="Unit price (₹)" className="sm:col-span-4">
+                        <Input
+                          required
+                          value={line.unitInr}
+                          onChange={(e) =>
+                            setLines((prev) => prev.map((r, i) => (i === idx ? { ...r, unitInr: e.target.value } : r)))
+                          }
+                          placeholder="e.g. 1650"
+                        />
+                      </Field>
+                      <div className="sm:col-span-1">
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          aria-label="Remove line item"
+                          onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}
+                        >
+                          <Trash2 size={14} />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
 
-          <label>
-            Inclusions
-            <textarea
-              rows={2}
-              value={inclusions}
-              onChange={(e) => setInclusions(e.target.value)}
-              placeholder="Setup, service staff, crockery, generator backup…"
-            />
-          </label>
-
-          <label>
-            Exclusions
-            <textarea
-              rows={2}
-              value={exclusions}
-              onChange={(e) => setExclusions(e.target.value)}
-              placeholder="Bar license, overtime beyond 11 PM, taxes…"
-            />
-          </label>
-
-          <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
-            <label className="inline-flex items-center gap-2">
-              <Upload size={15} /> Quotation PDF (private, max 10 MB)
-              <input
-                type="file"
-                accept="application/pdf"
-                disabled={uploadingPdf}
-                onChange={(e) => void handlePdfUpload(e)}
+            <Field label="Menu / deliverables" className="sm:col-span-2">
+              <Textarea
+                rows={2}
+                value={menu}
+                onChange={(e) => setMenu(e.target.value)}
+                placeholder="Courses, live counters, equipment list, crew size…"
               />
-            </label>
-            {uploadingPdf && <span className="text-xs">Uploading PDF…</span>}
-            {pdfPath && <span className="text-xs text-emerald-800">Attached: <code>{pdfPath.split('/').pop()}</code></span>}
-          </div>
+            </Field>
 
-          <div className="col-span-full">
-            <button type="submit" disabled={savingQuote || uploadingPdf}>
-              {savingQuote ? 'Saving quotation…' : 'Save quotation'}
-            </button>
-          </div>
-        </form>
+            <Field label="Inclusions">
+              <Textarea
+                rows={2}
+                value={inclusions}
+                onChange={(e) => setInclusions(e.target.value)}
+                placeholder="Setup, service staff, crockery, generator backup…"
+              />
+            </Field>
+
+            <Field label="Exclusions">
+              <Textarea
+                rows={2}
+                value={exclusions}
+                onChange={(e) => setExclusions(e.target.value)}
+                placeholder="Bar license, overtime beyond 11 PM, taxes…"
+              />
+            </Field>
+
+            <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#E5E4E2] bg-[#FAF9F7] px-3.5 py-2 text-xs font-medium text-[#29211C] hover:border-[#6F4E37]/40">
+                <Upload size={14} className="text-[#6F4E37]" />
+                <span>Quotation PDF (private, max 10 MB)</span>
+                <input
+                  type="file"
+                  accept="application/pdf"
+                  disabled={uploadingPdf}
+                  onChange={(e) => void handlePdfUpload(e)}
+                  className="text-xs"
+                />
+              </label>
+              {uploadingPdf && <span className="text-xs text-[#615349]">Uploading PDF…</span>}
+              {pdfPath && (
+                <span className="text-xs font-medium text-[#6F4E37]">
+                  Attached: <code>{pdfPath.split('/').pop()}</code>
+                </span>
+              )}
+            </div>
+
+            <div className="col-span-full">
+              <Button type="submit" disabled={savingQuote || uploadingPdf}>
+                {savingQuote ? 'Saving quotation…' : 'Save quotation'}
+              </Button>
+            </div>
+          </form>
+        </Card>
       )}
     </section>
   )

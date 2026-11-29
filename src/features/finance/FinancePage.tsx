@@ -1,6 +1,34 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useOutletContext, useParams } from 'react-router-dom'
-import { AlertTriangle, CheckCircle2, FileText, Upload } from 'lucide-react'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  FileText,
+  IndianRupee,
+  Receipt,
+  TrendingDown,
+  TrendingUp,
+  Upload,
+  Wallet,
+} from 'lucide-react'
+import {
+  AlertBanner,
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  DataTable,
+  EmptyState,
+  ErrorState,
+  Field,
+  Input,
+  LoadingSkeleton,
+  PageHeader,
+  Select,
+  StatCard,
+  statusTone,
+} from '../../components/ui'
 import type { WeddingOutletContext } from '../../layouts/WeddingLayout'
 import { listStaff } from '../crm/service'
 import { listAllQuotes, listAwards, listSlots, listVendors } from '../vendors/service'
@@ -429,603 +457,627 @@ export default function FinancePage() {
   }
 
   if (loading) {
-    return (
-      <section className="card">
-        <p>Loading wedding financial reconciliation…</p>
-      </section>
-    )
+    return <LoadingSkeleton rows={5} label="Loading wedding financial reconciliation" />
   }
 
   if (loadError) {
     return (
-      <section className="card space-y-3">
-        <p role="alert" className="text-red-700">{loadError}</p>
-        <button type="button" onClick={() => { setLoading(true); void loadAll() }}>Retry</button>
-      </section>
+      <ErrorState
+        message={loadError}
+        onRetry={() => {
+          setLoading(true)
+          void loadAll()
+        }}
+      />
     )
   }
 
   return (
-    <section className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1>Wedding finance & reconciliation</h1>
-          <p className="text-sm opacity-75">
-            Client milestones, approved extras, vendor invoices, immutable payment ledger, and wedding P&amp;L.
-          </p>
-        </div>
-        {summary && (
-          <span
-            className={`rounded px-3 py-1 text-xs font-semibold uppercase ${
-              summary.finalized ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'
-            }`}
-          >
-            {summary.finalized ? 'Finalized profit' : 'Projected profit'}
-          </span>
-        )}
-      </header>
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Wedding Reconciliation"
+        title="Finance & Ledger"
+        subtitle="Client milestones, approved extras, vendor invoices, immutable payment ledger, and wedding P&L."
+        action={
+          summary ? (
+            <Badge tone={summary.finalized ? 'mocha' : 'lavender'}>
+              {summary.finalized ? 'Finalized profit' : 'Projected profit'}
+            </Badge>
+          ) : undefined
+        }
+      />
 
       {!weddingConfirmed && (
-        <div role="status" className="card border-amber-600/30 bg-amber-50/70 text-sm">
-          Wedding is currently <strong>{outlet?.wedding.status}</strong>. Financial ledger entries, extras, and
-          invoices activate after booking confirmation. <Link to={`/weddings/${weddingId}`}>Confirm wedding →</Link>
-        </div>
+        <AlertBanner tone="warning">
+          Wedding is currently <strong className="uppercase">{outlet?.wedding.status}</strong>. Financial ledger
+          entries, extras, and invoices activate after booking confirmation.{' '}
+          <Link className="font-semibold text-[#6F4E37] underline" to={`/weddings/${weddingId}`}>
+            Confirm wedding →
+          </Link>
+        </AlertBanner>
       )}
 
       {summary && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="card">
-            <div className="text-xs uppercase opacity-70">Contract + billable extras</div>
-            <div className="mt-1 text-2xl font-semibold tabular-nums">{formatINR(summary.revenue_paise)}</div>
-            <p className="text-xs opacity-75">
-              Collected {formatINR(summary.client_paid_paise)} · Receivable {formatINR(summary.receivable_paise)}
-            </p>
-          </div>
-          <div className="card">
-            <div className="text-xs uppercase opacity-70">Committed vendor cost</div>
-            <div className="mt-1 text-2xl font-semibold tabular-nums">{formatINR(summary.vendor_cost_paise)}</div>
-            <p className="text-xs opacity-75">
-              Paid {formatINR(summary.vendor_paid_paise)} · Payable {formatINR(summary.vendor_outstanding_paise)}
-            </p>
-          </div>
-          <div className="card">
-            <div className="text-xs uppercase opacity-70">Internal extras &amp; labour</div>
-            <div className="mt-1 text-2xl font-semibold tabular-nums">
-              {formatINR(summary.internal_extra_cost_paise + summary.labour_cost_paise)}
-            </div>
-            <p className="text-xs opacity-75">
-              Internal {formatINR(summary.internal_extra_cost_paise)} · Labour {formatINR(summary.labour_cost_paise)}
-            </p>
-          </div>
-          <div className={`card ${summary.profit_paise < 0 ? 'border-red-700/40 bg-red-50/60' : ''}`}>
-            <div className="text-xs uppercase opacity-70">
-              {summary.finalized ? 'Finalized profit' : 'Projected profit'}
-            </div>
-            <div className={`mt-1 text-2xl font-semibold tabular-nums ${summary.profit_paise < 0 ? 'text-red-800' : ''}`}>
-              {formatINR(summary.profit_paise)}
-            </div>
-            <p className="text-xs opacity-75">
-              Margin: {summary.margin_pct !== null ? `${summary.margin_pct.toFixed(1)}%` : '—'}
-            </p>
-          </div>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard
+            label="Contract + Billable Extras"
+            value={formatINR(summary.revenue_paise)}
+            subtext={`Collected ${formatINR(summary.client_paid_paise)} · Receivable ${formatINR(summary.receivable_paise)}`}
+            icon={<IndianRupee size={18} />}
+          />
+          <StatCard
+            label="Committed Vendor Cost"
+            value={formatINR(summary.vendor_cost_paise)}
+            subtext={`Paid ${formatINR(summary.vendor_paid_paise)} · Payable ${formatINR(summary.vendor_outstanding_paise)}`}
+            icon={<Wallet size={18} />}
+          />
+          <StatCard
+            label="Internal Extras & Labour"
+            value={formatINR(summary.internal_extra_cost_paise + summary.labour_cost_paise)}
+            subtext={`Internal ${formatINR(summary.internal_extra_cost_paise)} · Labour ${formatINR(summary.labour_cost_paise)}`}
+            icon={<Clock size={18} />}
+          />
+          <StatCard
+            label={summary.finalized ? 'Finalized Profit' : 'Projected Profit'}
+            tone={summary.profit_paise < 0 ? 'alert' : 'lavender'}
+            value={
+              <span className={summary.profit_paise < 0 ? 'text-[#A62626]' : 'text-[#29211C]'}>
+                {formatINR(summary.profit_paise)}
+              </span>
+            }
+            pill={summary.margin_pct !== null ? `${summary.margin_pct.toFixed(1)}%` : undefined}
+            subtext={summary.finalized ? 'Locked finalized P&L' : 'Forecast including active awards'}
+            icon={summary.profit_paise < 0 ? <TrendingDown size={18} /> : <TrendingUp size={18} />}
+          />
         </div>
       )}
 
-      {actionError && <p role="alert" className="card border-red-700/30 bg-red-50 text-sm text-red-800">{actionError}</p>}
-      {actionStatus && <p role="status" className="card border-emerald-700/30 bg-emerald-50 text-sm text-emerald-900">{actionStatus}</p>}
+      {actionError && <AlertBanner tone="danger">{actionError}</AlertBanner>}
+      {actionStatus && <AlertBanner tone="success">{actionStatus}</AlertBanner>}
 
       {/* Client Receivables & Milestones */}
-      <article className="card space-y-3 overflow-x-auto">
-        <h2>Client milestones &amp; receivables</h2>
+      <Card className="space-y-4">
+        <CardHeader
+          title="Client Milestones & Receivables"
+          subtitle="Booking deposit, mid-term advance, final installment, and approved client-billed extras."
+        />
         {receivables.length === 0 ? (
-          <p className="text-sm opacity-75">No client milestones or billable extras generated yet.</p>
+          <EmptyState
+            title="No client milestones yet"
+            description="Confirm the wedding agreement to generate automatic milestone schedules."
+          />
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Item</th>
-                <th>Due date (IST)</th>
-                <th>Amount</th>
-                <th>Paid</th>
-                <th>Balance</th>
-                <th>Status</th>
+          <DataTable headers={['Item', 'Due date (IST)', 'Amount', 'Paid', 'Balance', 'Status']}>
+            {receivables.map((rec) => (
+              <tr key={`${rec.kind}-${rec.target_id}`} className="hover:bg-[#FAF9F7]">
+                <td className="px-4 py-3 font-medium text-[#29211C]">{rec.label}</td>
+                <td className="px-4 py-3 text-sm text-[#615349]">{formatDateIST(rec.due_on)}</td>
+                <td className="px-4 py-3 tabular-nums">{formatINR(rec.amount_paise)}</td>
+                <td className="px-4 py-3 font-medium text-[#6F4E37] tabular-nums">
+                  {formatINR(rec.paid_paise)}
+                </td>
+                <td className="px-4 py-3 font-semibold tabular-nums">{formatINR(rec.outstanding_paise)}</td>
+                <td className="px-4 py-3">
+                  <Badge tone={statusTone(rec.status)}>{rec.status}</Badge>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {receivables.map((rec) => (
-                <tr key={`${rec.kind}-${rec.target_id}`}>
-                  <td className="font-medium">{rec.label}</td>
-                  <td className="text-sm">{formatDateIST(rec.due_on)}</td>
-                  <td className="tabular-nums">{formatINR(rec.amount_paise)}</td>
-                  <td className="tabular-nums text-emerald-800">{formatINR(rec.paid_paise)}</td>
-                  <td className="tabular-nums font-semibold">{formatINR(rec.outstanding_paise)}</td>
-                  <td>
-                    <span
-                      className={`rounded px-2 py-0.5 text-xs font-medium uppercase ${
-                        rec.status === 'paid'
-                          ? 'bg-emerald-100 text-emerald-900'
-                          : rec.status === 'overdue'
-                            ? 'bg-red-100 text-red-900'
-                            : rec.status === 'partial'
-                              ? 'bg-amber-100 text-amber-900'
-                              : 'bg-stone-100 text-stone-700'
-                      }`}
-                    >
-                      {rec.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+            ))}
+          </DataTable>
         )}
-      </article>
+      </Card>
 
       {/* Vendor Reconciliation & Invoices */}
-      <article className="card space-y-4">
-        <div>
-          <h2>Vendor reconciliation &amp; invoices</h2>
-          <p className="text-xs opacity-75">
-            Compare agreed quote baseline + approved extras against billed vendor invoices. Approval requires an exact
-            match.
-          </p>
-        </div>
+      <Card className="space-y-5">
+        <CardHeader
+          title="Vendor Reconciliation & Invoices"
+          subtitle="Compare agreed quote baseline + approved extras against billed vendor invoices. Approval requires an exact match."
+        />
 
         {vendorBalances.length === 0 ? (
-          <p className="text-sm opacity-75">
-            No awarded vendors yet. Select winning quotations in <Link to={`/weddings/${weddingId}/vendors`}>Vendors →</Link>
-          </p>
+          <EmptyState
+            icon={<Receipt size={20} />}
+            title="No awarded vendors yet"
+            description="Select winning quotations inside the Vendors tab to unlock contract tracking and invoices."
+            action={
+              <Link to={`/weddings/${weddingId}/vendors`} className="no-underline">
+                <Button variant="secondary" size="sm">
+                  Go to Vendors →
+                </Button>
+              </Link>
+            }
+          />
         ) : (
-          <div className="overflow-x-auto">
-            <table>
-              <thead>
-                <tr>
-                  <th>Vendor / Slot</th>
-                  <th>Agreed Base</th>
-                  <th>Approved Extras</th>
-                  <th>Expected Total</th>
-                  <th>Billed Invoice</th>
-                  <th>Discrepancy</th>
-                  <th>Paid</th>
-                  <th>Remaining Payable</th>
-                  <th>Invoice</th>
-                </tr>
-              </thead>
-              <tbody>
-                {vendorBalances.map((vb) => {
-                  const inv = invoiceByAward.get(vb.award_id)
-                  const baseDiff = inv ? inv.billed_base_paise - vb.agreed_paise : 0
-                  const extraDiff = inv ? inv.billed_extra_paise - vb.approved_extra_paise : 0
+          <DataTable
+            headers={[
+              'Vendor / Slot',
+              'Agreed Base',
+              'Approved Extras',
+              'Expected Total',
+              'Billed Invoice',
+              'Discrepancy',
+              'Paid',
+              'Remaining Payable',
+              'Invoice',
+            ]}
+          >
+            {vendorBalances.map((vb) => {
+              const inv = invoiceByAward.get(vb.award_id)
+              const baseDiff = inv ? inv.billed_base_paise - vb.agreed_paise : 0
+              const extraDiff = inv ? inv.billed_extra_paise - vb.approved_extra_paise : 0
 
-                  return (
-                    <tr key={vb.award_id}>
-                      <td>
-                        <div className="font-medium">{awardLabel(vb.award_id)}</div>
-                        <div className="text-xs opacity-75">Due {formatDateIST(vb.due_on)}</div>
-                      </td>
-                      <td className="tabular-nums">{formatINR(vb.agreed_paise)}</td>
-                      <td className="tabular-nums">{formatINR(vb.approved_extra_paise)}</td>
-                      <td className="tabular-nums font-semibold">{formatINR(vb.expected_paise)}</td>
-                      <td className="tabular-nums">
-                        {inv ? (
-                          <div>
-                            <div className="font-semibold">{formatINR(vb.billed_paise ?? 0)}</div>
-                            <div className="text-xs opacity-75">
-                              #{inv.invoice_number} ({formatINR(inv.billed_base_paise)} + {formatINR(inv.billed_extra_paise)})
-                            </div>
-                          </div>
-                        ) : (
-                          <span className="text-xs opacity-65">Forecast only (missing)</span>
-                        )}
-                      </td>
-                      <td className="tabular-nums text-xs">
-                        {vb.discrepancy_paise === null ? (
-                          '—'
-                        ) : vb.discrepancy_paise === 0 ? (
-                          <span className="inline-flex items-center gap-1 text-emerald-800 font-medium">
-                            <CheckCircle2 size={13} /> Matched
-                          </span>
-                        ) : (
-                          <div className="text-red-800 font-medium">
-                            <div className="inline-flex items-center gap-1">
-                              <AlertTriangle size={13} /> {formatINR(vb.discrepancy_paise)}
-                            </div>
-                            {baseDiff !== 0 && <div>Base Δ {formatINR(baseDiff)}</div>}
-                            {extraDiff !== 0 && <div>Extra Δ {formatINR(extraDiff)}</div>}
-                          </div>
-                        )}
-                      </td>
-                      <td className="tabular-nums text-emerald-800">{formatINR(vb.paid_paise)}</td>
-                      <td className="tabular-nums font-semibold">{formatINR(vb.outstanding_paise)}</td>
-                      <td className="space-y-1 text-xs">
-                        <div className="capitalize font-medium">{vb.invoice_status}</div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {vb.invoice_status !== 'approved' && (
-                            <button type="button" onClick={() => loadAwardIntoInvoiceForm(vb)}>
-                              {inv ? 'Edit draft' : 'Add invoice'}
-                            </button>
-                          )}
-                          {inv && inv.status === 'draft' && (
-                            <button
-                              type="button"
-                              disabled={approvingInvId === inv.id}
-                              onClick={() => void handleApproveInvoice(inv.id)}
-                            >
-                              {approvingInvId === inv.id ? 'Approving…' : 'Approve'}
-                            </button>
-                          )}
-                          {inv?.pdf_path && (
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                try {
-                                  const url = await getInvoicePdfUrl(weddingId!, inv.pdf_path!)
-                                  window.open(url, '_blank', 'noopener,noreferrer')
-                                } catch (err) {
-                                  setActionError(err instanceof AppError ? err.message : 'Unable to open PDF.')
-                                }
-                              }}
-                            >
-                              <FileText size={12} />
-                            </button>
-                          )}
+              return (
+                <tr key={vb.award_id} className="hover:bg-[#FAF9F7]">
+                  <td className="px-4 py-3">
+                    <div className="font-semibold text-[#29211C]">{awardLabel(vb.award_id)}</div>
+                    <div className="mt-0.5 text-xs text-[#615349]">Due {formatDateIST(vb.due_on)}</div>
+                  </td>
+                  <td className="px-4 py-3 tabular-nums">{formatINR(vb.agreed_paise)}</td>
+                  <td className="px-4 py-3 tabular-nums">{formatINR(vb.approved_extra_paise)}</td>
+                  <td className="px-4 py-3 font-semibold tabular-nums">{formatINR(vb.expected_paise)}</td>
+                  <td className="px-4 py-3 tabular-nums">
+                    {inv ? (
+                      <div>
+                        <div className="font-semibold">{formatINR(vb.billed_paise ?? 0)}</div>
+                        <div className="mt-0.5 text-xs text-[#615349]">
+                          #{inv.invoice_number} ({formatINR(inv.billed_base_paise)} +{' '}
+                          {formatINR(inv.billed_extra_paise)})
                         </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-[#615349]">Forecast only (missing)</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-xs tabular-nums">
+                    {vb.discrepancy_paise === null ? (
+                      '—'
+                    ) : vb.discrepancy_paise === 0 ? (
+                      <Badge tone="mocha">
+                        <CheckCircle2 size={12} /> Matched
+                      </Badge>
+                    ) : (
+                      <div className="space-y-0.5 font-medium text-[#A62626]">
+                        <div className="inline-flex items-center gap-1">
+                          <AlertTriangle size={13} /> {formatINR(vb.discrepancy_paise)}
+                        </div>
+                        {baseDiff !== 0 && <div>Base Δ {formatINR(baseDiff)}</div>}
+                        {extraDiff !== 0 && <div>Extra Δ {formatINR(extraDiff)}</div>}
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 font-medium text-[#6F4E37] tabular-nums">
+                    {formatINR(vb.paid_paise)}
+                  </td>
+                  <td className="px-4 py-3 font-semibold tabular-nums">{formatINR(vb.outstanding_paise)}</td>
+                  <td className="px-4 py-3 text-xs">
+                    <div className="mb-1.5">
+                      <Badge tone={statusTone(vb.invoice_status)}>{vb.invoice_status}</Badge>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {vb.invoice_status !== 'approved' && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => loadAwardIntoInvoiceForm(vb)}
+                        >
+                          {inv ? 'Edit draft' : 'Add invoice'}
+                        </Button>
+                      )}
+                      {inv && inv.status === 'draft' && (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          disabled={approvingInvId === inv.id}
+                          onClick={() => void handleApproveInvoice(inv.id)}
+                        >
+                          {approvingInvId === inv.id ? 'Approving…' : 'Approve'}
+                        </Button>
+                      )}
+                      {inv?.pdf_path && (
+                        <Button
+                          variant="lavender"
+                          size="sm"
+                          aria-label={`Open invoice PDF for ${awardLabel(vb.award_id)}`}
+                          onClick={async () => {
+                            try {
+                              const url = await getInvoicePdfUrl(weddingId!, inv.pdf_path!)
+                              window.open(url, '_blank', 'noopener,noreferrer')
+                            } catch (err) {
+                              setActionError(err instanceof AppError ? err.message : 'Unable to open PDF.')
+                            }
+                          }}
+                        >
+                          <FileText size={13} />
+                        </Button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              )
+            })}
+          </DataTable>
         )}
 
         {weddingConfirmed && awards.length > 0 && (
-          <form className="grid gap-4 border-t pt-4 sm:grid-cols-3" onSubmit={handleSaveInvoice}>
-            <h3 className="col-span-full">Save / update draft vendor invoice</h3>
+          <form className="grid gap-4 border-t border-[#E5E4E2] pt-5 sm:grid-cols-3" onSubmit={handleSaveInvoice}>
+            <div className="sm:col-span-3">
+              <h3 className="font-editorial text-lg font-semibold text-[#29211C]">
+                Save / Update Draft Vendor Invoice
+              </h3>
+            </div>
 
-            <label>
-              Vendor award *
-              <select required value={invAwardId} onChange={(e) => setInvAwardId(e.target.value)}>
+            <Field label="Vendor award *">
+              <Select required value={invAwardId} onChange={(e) => setInvAwardId(e.target.value)}>
                 {awards.map((a) => (
-                  <option key={a.id} value={a.id}>{awardLabel(a.id)}</option>
+                  <option key={a.id} value={a.id}>
+                    {awardLabel(a.id)}
+                  </option>
                 ))}
-              </select>
-            </label>
+              </Select>
+            </Field>
 
-            <label>
-              Invoice number *
-              <input
+            <Field label="Invoice number *">
+              <Input
                 required
                 value={invNumber}
                 onChange={(e) => setInvNumber(e.target.value)}
                 placeholder="e.g. INV-HF-2027-01"
               />
-            </label>
+            </Field>
 
-            <label>
-              Due date (IST) *
-              <input required type="date" value={invDueOn} onChange={(e) => setInvDueOn(e.target.value)} />
-            </label>
+            <Field label="Due date (IST) *">
+              <Input required type="date" value={invDueOn} onChange={(e) => setInvDueOn(e.target.value)} />
+            </Field>
 
-            <label>
-              Billed base (₹ INR) *
-              <input required value={invBaseInr} onChange={(e) => setInvBaseInr(e.target.value)} placeholder="660000" />
-            </label>
+            <Field label="Billed base (₹ INR) *">
+              <Input
+                required
+                value={invBaseInr}
+                onChange={(e) => setInvBaseInr(e.target.value)}
+                placeholder="660000"
+              />
+            </Field>
 
-            <label>
-              Billed extras (₹ INR) *
-              <input required value={invExtraInr} onChange={(e) => setInvExtraInr(e.target.value)} placeholder="99000" />
-            </label>
+            <Field label="Billed extras (₹ INR) *">
+              <Input
+                required
+                value={invExtraInr}
+                onChange={(e) => setInvExtraInr(e.target.value)}
+                placeholder="99000"
+              />
+            </Field>
 
-            <label className="flex flex-col justify-end text-xs">
-              <span className="inline-flex items-center gap-1"><Upload size={13} /> Invoice PDF (optional)</span>
-              <input type="file" accept="application/pdf" disabled={uploadingPdf} onChange={(e) => void handleInvoicePdfUpload(e)} />
-            </label>
+            <Field label="Invoice PDF (optional)">
+              <div className="flex min-h-[40px] items-center rounded-[10px] border border-dashed border-[#E5E4E2] bg-[#FAF9F7] px-3 py-1.5 text-xs text-[#615349]">
+                <Upload size={14} className="mr-2 shrink-0 text-[#6F4E37]" />
+                <input
+                  type="file"
+                  accept="application/pdf"
+                  disabled={uploadingPdf}
+                  onChange={(e) => void handleInvoicePdfUpload(e)}
+                  className="w-full text-xs file:mr-2 file:rounded-md file:border-0 file:bg-[#E6E0F0] file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-[#29211C]"
+                />
+              </div>
+            </Field>
 
-            <div className="col-span-full flex flex-wrap items-center gap-3">
-              <button type="submit" disabled={savingInvoice || uploadingPdf}>
+            <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
+              <Button type="submit" disabled={savingInvoice || uploadingPdf}>
                 {savingInvoice ? 'Saving draft…' : 'Save draft invoice'}
-              </button>
-              {invPdfPath && <span className="text-xs text-emerald-800">PDF attached</span>}
+              </Button>
+              {invPdfPath && <Badge tone="mocha">PDF attached</Badge>}
             </div>
           </form>
         )}
-      </article>
+      </Card>
 
       {/* Extra Charges & Additional Guests */}
-      <article className="card space-y-4">
-        <div>
-          <h2>Additional expenses &amp; extra guest charges</h2>
-          <p className="text-xs opacity-75">
-            Track extra plates or operational additions with independent vendor cost and client charge. Pending items are
-            excluded until approved.
-          </p>
-        </div>
+      <Card className="space-y-5">
+        <CardHeader
+          title="Additional Expenses & Extra Guest Charges"
+          subtitle="Track extra plates or operational additions with independent vendor cost and client charge. Pending items are excluded until approved."
+        />
 
         {extras.length > 0 && (
-          <div className="overflow-x-auto">
-            <table>
-              <thead>
-                <tr>
-                  <th>Description</th>
-                  <th>Linked vendor</th>
-                  <th>Qty</th>
-                  <th>Vendor cost</th>
-                  <th>Client charge</th>
-                  <th>Due</th>
-                  <th>Status</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {extras.map((ex) => (
-                  <tr key={ex.id}>
-                    <td className="font-medium">{ex.description}</td>
-                    <td className="text-sm">{ex.award_id ? awardLabel(ex.award_id) : 'Internal agency cost'}</td>
-                    <td className="tabular-nums">{ex.quantity}</td>
-                    <td className="tabular-nums">{formatINR(ex.quantity * ex.unit_cost_paise)}</td>
-                    <td className="tabular-nums">{formatINR(ex.quantity * ex.unit_charge_paise)}</td>
-                    <td className="text-sm">{formatDateIST(ex.due_on)}</td>
-                    <td>
-                      <span
-                        className={`rounded px-2 py-0.5 text-xs font-medium uppercase ${
-                          ex.status === 'approved'
-                            ? 'bg-emerald-100 text-emerald-900'
-                            : ex.status === 'rejected'
-                              ? 'bg-red-100 text-red-900'
-                              : 'bg-amber-100 text-amber-900'
-                        }`}
+          <DataTable
+            headers={[
+              'Description',
+              'Linked vendor',
+              'Qty',
+              'Vendor cost',
+              'Client charge',
+              'Due',
+              'Status',
+              'Action',
+            ]}
+          >
+            {extras.map((ex) => (
+              <tr key={ex.id} className="hover:bg-[#FAF9F7]">
+                <td className="px-4 py-3 font-medium text-[#29211C]">{ex.description}</td>
+                <td className="px-4 py-3 text-sm text-[#615349]">
+                  {ex.award_id ? awardLabel(ex.award_id) : 'Internal agency cost'}
+                </td>
+                <td className="px-4 py-3 tabular-nums">{ex.quantity}</td>
+                <td className="px-4 py-3 tabular-nums">{formatINR(ex.quantity * ex.unit_cost_paise)}</td>
+                <td className="px-4 py-3 tabular-nums">{formatINR(ex.quantity * ex.unit_charge_paise)}</td>
+                <td className="px-4 py-3 text-sm text-[#615349]">{formatDateIST(ex.due_on)}</td>
+                <td className="px-4 py-3">
+                  <Badge tone={statusTone(ex.status)}>{ex.status}</Badge>
+                </td>
+                <td className="px-4 py-3">
+                  {ex.status === 'pending' ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={decidingExtraId === ex.id}
+                        onClick={() => void handleDecideExtra(ex.id, 'approved')}
                       >
-                        {ex.status}
-                      </span>
-                    </td>
-                    <td className="flex flex-wrap gap-1.5">
-                      {ex.status === 'pending' && (
-                        <>
-                          <button
-                            type="button"
-                            disabled={decidingExtraId === ex.id}
-                            onClick={() => void handleDecideExtra(ex.id, 'approved')}
-                          >
-                            Approve
-                          </button>
-                          <button
-                            type="button"
-                            disabled={decidingExtraId === ex.id}
-                            onClick={() => void handleDecideExtra(ex.id, 'rejected')}
-                          >
-                            Reject
-                          </button>
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                        Approve
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        disabled={decidingExtraId === ex.id}
+                        onClick={() => void handleDecideExtra(ex.id, 'rejected')}
+                      >
+                        Reject
+                      </Button>
+                    </div>
+                  ) : (
+                    <span className="text-xs text-[#615349]">—</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </DataTable>
         )}
 
         {weddingConfirmed && (
-          <form className="grid gap-4 border-t pt-4 sm:grid-cols-3" onSubmit={handleCreateExtra}>
-            <h3 className="col-span-full">Add extra charge / expense</h3>
+          <form className="grid gap-4 border-t border-[#E5E4E2] pt-5 sm:grid-cols-3" onSubmit={handleCreateExtra}>
+            <div className="sm:col-span-3">
+              <h3 className="font-editorial text-lg font-semibold text-[#29211C]">
+                Add Extra Charge / Expense
+              </h3>
+            </div>
 
-            <label className="sm:col-span-2">
-              Description *
-              <input
+            <Field label="Description *" className="sm:col-span-2">
+              <Input
                 required
                 value={exDesc}
                 onChange={(e) => setExDesc(e.target.value)}
                 placeholder="e.g. 60 additional banquet plates @ ₹1,650"
               />
-            </label>
+            </Field>
 
-            <label>
-              Linked vendor (blank = internal)
-              <select value={exAwardId} onChange={(e) => setExAwardId(e.target.value)}>
+            <Field label="Linked vendor (blank = internal)">
+              <Select value={exAwardId} onChange={(e) => setExAwardId(e.target.value)}>
                 <option value="">Internal operational expense</option>
                 {awards.map((a) => (
-                  <option key={a.id} value={a.id}>{awardLabel(a.id)}</option>
+                  <option key={a.id} value={a.id}>
+                    {awardLabel(a.id)}
+                  </option>
                 ))}
-              </select>
-            </label>
+              </Select>
+            </Field>
 
-            <label>
-              Quantity *
-              <input required type="number" min={1} step={1} value={exQty} onChange={(e) => setExQty(e.target.value)} />
-            </label>
+            <Field label="Quantity *">
+              <Input
+                required
+                type="number"
+                min={1}
+                step={1}
+                value={exQty}
+                onChange={(e) => setExQty(e.target.value)}
+              />
+            </Field>
 
-            <label>
-              Unit vendor cost (₹ INR) *
-              <input required value={exCostInr} onChange={(e) => setExCostInr(e.target.value)} placeholder="1650" />
-            </label>
+            <Field label="Unit vendor cost (₹ INR) *">
+              <Input
+                required
+                value={exCostInr}
+                onChange={(e) => setExCostInr(e.target.value)}
+                placeholder="1650"
+              />
+            </Field>
 
-            <label>
-              Unit client charge (₹ INR) *
-              <input required value={exChargeInr} onChange={(e) => setExChargeInr(e.target.value)} placeholder="1650" />
-            </label>
+            <Field label="Unit client charge (₹ INR) *">
+              <Input
+                required
+                value={exChargeInr}
+                onChange={(e) => setExChargeInr(e.target.value)}
+                placeholder="1650"
+              />
+            </Field>
 
-            <label>
-              Due date (IST) *
-              <input required type="date" value={exDueOn} onChange={(e) => setExDueOn(e.target.value)} />
-            </label>
+            <Field label="Due date (IST) *">
+              <Input required type="date" value={exDueOn} onChange={(e) => setExDueOn(e.target.value)} />
+            </Field>
 
-            <div className="col-span-full">
-              <button type="submit" disabled={savingExtra}>
+            <div className="flex items-end sm:col-span-2">
+              <Button type="submit" disabled={savingExtra}>
                 {savingExtra ? 'Adding…' : 'Log pending extra'}
-              </button>
+              </Button>
             </div>
           </form>
         )}
-      </article>
+      </Card>
 
       {/* Immutable Payment Ledger & Recording */}
       <div className="grid gap-6 lg:grid-cols-2">
         {weddingConfirmed && (
-          <form className="card grid gap-4" onSubmit={handleRecordPayment}>
-            <h2>Record payment (immutable ledger)</h2>
+          <Card className="space-y-4">
+            <CardHeader
+              title="Record Payment (Immutable Ledger)"
+              subtitle="Stable idempotency keys guard against accidental double-posting on retries."
+            />
+            <form className="grid gap-4" onSubmit={handleRecordPayment}>
+              <Field label="Payment kind *">
+                <Select value={payKind} onChange={(e) => setPayKind(e.target.value as PaymentKind)}>
+                  <option value="client_milestone">Client milestone (advance / final)</option>
+                  <option value="client_extra">Client approved extra</option>
+                  <option value="vendor_advance">Vendor advance (before invoice approval)</option>
+                  <option value="vendor_settlement">Vendor settlement (approved invoice)</option>
+                </Select>
+              </Field>
 
-            <label>
-              Payment kind *
-              <select value={payKind} onChange={(e) => setPayKind(e.target.value as PaymentKind)}>
-                <option value="client_milestone">Client milestone (advance / final)</option>
-                <option value="client_extra">Client approved extra</option>
-                <option value="vendor_advance">Vendor advance (before invoice approval)</option>
-                <option value="vendor_settlement">Vendor settlement (approved invoice)</option>
-              </select>
-            </label>
+              <Field label="Target *">
+                <Select required value={payTargetId} onChange={(e) => setPayTargetId(e.target.value)}>
+                  {targetOptions.length === 0 && <option value="">No eligible target available</option>}
+                  {targetOptions.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
 
-            <label>
-              Target *
-              <select required value={payTargetId} onChange={(e) => setPayTargetId(e.target.value)}>
-                {targetOptions.length === 0 && <option value="">No eligible target available</option>}
-                {targetOptions.map((opt) => (
-                  <option key={opt.id} value={opt.id}>{opt.label}</option>
-                ))}
-              </select>
-            </label>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Amount (₹ INR) *">
+                  <Input
+                    required
+                    value={payAmountInr}
+                    onChange={(e) => setPayAmountInr(e.target.value)}
+                    placeholder="300000"
+                  />
+                </Field>
 
-            <label>
-              Amount (₹ INR) *
-              <input required value={payAmountInr} onChange={(e) => setPayAmountInr(e.target.value)} placeholder="300000" />
-            </label>
+                <Field label="Paid at (IST) *">
+                  <Input
+                    required
+                    type="datetime-local"
+                    value={payPaidAtLocal}
+                    onChange={(e) => setPayPaidAtLocal(e.target.value)}
+                  />
+                </Field>
+              </div>
 
-            <label>
-              Receipt / UTR reference *
-              <input
-                required
-                value={payRef}
-                onChange={(e) => setPayRef(e.target.value)}
-                placeholder="e.g. NEFT-VENDOR-ADV-01"
-              />
-            </label>
+              <Field label="Receipt / UTR reference *">
+                <Input
+                  required
+                  value={payRef}
+                  onChange={(e) => setPayRef(e.target.value)}
+                  placeholder="e.g. NEFT-VENDOR-ADV-01"
+                />
+              </Field>
 
-            <label>
-              Paid at (IST) *
-              <input
-                required
-                type="datetime-local"
-                value={payPaidAtLocal}
-                onChange={(e) => setPayPaidAtLocal(e.target.value)}
-              />
-            </label>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <button type="submit" disabled={recordingPay || targetOptions.length === 0}>
-                {recordingPay ? 'Recording…' : 'Record payment'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPayIdemKey(crypto.randomUUID())
-                  setPayPaidAtLocal(nowDatetimeLocalIST())
-                  setActionError('')
-                }}
-              >
-                New attempt key
-              </button>
-              <span className="text-xs opacity-65">Key: {payIdemKey.slice(0, 8)}…</span>
-            </div>
-          </form>
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <Button type="submit" disabled={recordingPay || targetOptions.length === 0}>
+                  {recordingPay ? 'Recording…' : 'Record payment'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setPayIdemKey(crypto.randomUUID())
+                    setPayPaidAtLocal(nowDatetimeLocalIST())
+                    setActionError('')
+                  }}
+                >
+                  New attempt key
+                </Button>
+                <span className="font-mono text-xs text-[#615349]">Key: {payIdemKey.slice(0, 8)}…</span>
+              </div>
+            </form>
+          </Card>
         )}
 
-        <article className="card space-y-3 overflow-x-auto">
-          <h2>Payment ledger ({payments.length})</h2>
+        <Card className={`space-y-4 ${weddingConfirmed ? '' : 'lg:col-span-2'}`}>
+          <CardHeader
+            title={`Payment Ledger (${payments.length})`}
+            subtitle="Append-only financial history anchored to this wedding."
+          />
           {payments.length === 0 ? (
-            <p className="text-sm opacity-75">No payments recorded yet.</p>
+            <EmptyState
+              title="No payments recorded yet"
+              description="Booking deposits, milestone receipts, and vendor disbursements appear here chronologically."
+            />
           ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>Date (IST)</th>
-                  <th>Kind</th>
-                  <th>Reference</th>
-                  <th>Amount</th>
+            <DataTable headers={['Date (IST)', 'Kind', 'Reference', 'Amount']}>
+              {payments.map((p) => (
+                <tr key={p.id} className="hover:bg-[#FAF9F7]">
+                  <td className="px-4 py-3 text-xs text-[#615349]">{formatDateTimeIST(p.paid_at)}</td>
+                  <td className="px-4 py-3">
+                    <Badge tone={p.kind.startsWith('client') ? 'lavender' : 'mocha'}>
+                      {p.kind.replace('_', ' ')}
+                    </Badge>
+                  </td>
+                  <td className="px-4 py-3 font-mono text-xs text-[#29211C]">{p.reference}</td>
+                  <td className="px-4 py-3 font-semibold tabular-nums">{formatINR(p.amount_paise)}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {payments.map((p) => (
-                  <tr key={p.id}>
-                    <td className="text-xs">{formatDateTimeIST(p.paid_at)}</td>
-                    <td className="text-xs uppercase">{p.kind.replace('_', ' ')}</td>
-                    <td className="font-mono text-xs">{p.reference}</td>
-                    <td className="tabular-nums font-semibold">{formatINR(p.amount_paise)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+              ))}
+            </DataTable>
           )}
-        </article>
+        </Card>
       </div>
 
       {/* Staff Work Logs */}
-      <article className="card space-y-4">
-        <h2>Staff work logs &amp; internal labour</h2>
+      <Card className="space-y-5">
+        <CardHeader
+          title="Staff Work Logs & Internal Labour"
+          subtitle="Track internal planner and production hours allocated to wedding profitability."
+        />
         {workLogs.length > 0 && (
-          <div className="overflow-x-auto">
-            <table>
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Staff</th>
-                  <th>Minutes</th>
-                  <th>Hourly rate</th>
-                  <th>Labour cost</th>
-                  <th>Description</th>
-                </tr>
-              </thead>
-              <tbody>
-                {workLogs.map((wl) => (
-                  <tr key={wl.id}>
-                    <td className="text-sm">{formatDateIST(wl.work_date)}</td>
-                    <td className="text-sm">{staffById.get(wl.staff_id) ?? 'Staff'}</td>
-                    <td className="tabular-nums">{wl.minutes}m</td>
-                    <td className="tabular-nums">{formatINR(wl.hourly_rate_paise)}/hr</td>
-                    <td className="tabular-nums font-semibold">
-                      {formatINR(Math.round((wl.minutes * wl.hourly_rate_paise) / 60))}
-                    </td>
-                    <td className="text-sm">{wl.description}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable headers={['Date', 'Staff', 'Minutes', 'Hourly rate', 'Labour cost', 'Description']}>
+            {workLogs.map((wl) => (
+              <tr key={wl.id} className="hover:bg-[#FAF9F7]">
+                <td className="px-4 py-3 text-sm text-[#615349]">{formatDateIST(wl.work_date)}</td>
+                <td className="px-4 py-3 text-sm font-medium text-[#29211C]">
+                  {staffById.get(wl.staff_id) ?? 'Staff'}
+                </td>
+                <td className="px-4 py-3 tabular-nums">{wl.minutes}m</td>
+                <td className="px-4 py-3 tabular-nums">{formatINR(wl.hourly_rate_paise)}/hr</td>
+                <td className="px-4 py-3 font-semibold tabular-nums">
+                  {formatINR(Math.round((wl.minutes * wl.hourly_rate_paise) / 60))}
+                </td>
+                <td className="px-4 py-3 text-sm text-[#615349]">{wl.description}</td>
+              </tr>
+            ))}
+          </DataTable>
         )}
 
         {weddingConfirmed && (
-          <form className="grid gap-3 border-t pt-4 sm:grid-cols-4" onSubmit={handleAddWorkLog}>
-            <label>
-              Staff *
-              <select required value={wlStaffId} onChange={(e) => setWlStaffId(e.target.value)}>
+          <form className="grid gap-4 border-t border-[#E5E4E2] pt-5 sm:grid-cols-4" onSubmit={handleAddWorkLog}>
+            <Field label="Staff *">
+              <Select required value={wlStaffId} onChange={(e) => setWlStaffId(e.target.value)}>
                 {staffList.map((s) => (
-                  <option key={s.id} value={s.id}>{s.display_name}</option>
+                  <option key={s.id} value={s.id}>
+                    {s.display_name}
+                  </option>
                 ))}
-              </select>
-            </label>
-            <label>
-              Work date *
-              <input required type="date" value={wlDate} onChange={(e) => setWlDate(e.target.value)} />
-            </label>
-            <label>
-              Minutes (1–1440) *
-              <input required type="number" min={1} max={1440} value={wlMinutes} onChange={(e) => setWlMinutes(e.target.value)} />
-            </label>
-            <label>
-              Hourly rate (₹) *
-              <input required value={wlRateInr} onChange={(e) => setWlRateInr(e.target.value)} />
-            </label>
-            <label className="sm:col-span-3">
-              Description *
-              <input required value={wlDesc} onChange={(e) => setWlDesc(e.target.value)} placeholder="On-site production & coordination" />
-            </label>
+              </Select>
+            </Field>
+            <Field label="Work date *">
+              <Input required type="date" value={wlDate} onChange={(e) => setWlDate(e.target.value)} />
+            </Field>
+            <Field label="Minutes (1–1440) *">
+              <Input
+                required
+                type="number"
+                min={1}
+                max={1440}
+                value={wlMinutes}
+                onChange={(e) => setWlMinutes(e.target.value)}
+              />
+            </Field>
+            <Field label="Hourly rate (₹) *">
+              <Input required value={wlRateInr} onChange={(e) => setWlRateInr(e.target.value)} />
+            </Field>
+            <Field label="Description *" className="sm:col-span-3">
+              <Input
+                required
+                value={wlDesc}
+                onChange={(e) => setWlDesc(e.target.value)}
+                placeholder="On-site production & coordination"
+              />
+            </Field>
             <div className="flex items-end">
-              <button type="submit" disabled={savingWorkLog}>
+              <Button type="submit" className="w-full" disabled={savingWorkLog}>
                 {savingWorkLog ? 'Logging…' : 'Add work log'}
-              </button>
+              </Button>
             </div>
           </form>
         )}
-      </article>
-    </section>
+      </Card>
+    </div>
   )
 }

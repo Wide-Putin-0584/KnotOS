@@ -1,6 +1,23 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useOutletContext, useParams } from 'react-router-dom'
 import { AlertTriangle, CheckCircle2, Clock, RefreshCw } from 'lucide-react'
+import {
+  AlertBanner,
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  DataTable,
+  EmptyState,
+  ErrorState,
+  Field,
+  Input,
+  LoadingSkeleton,
+  Select,
+  StatCard,
+  statusTone,
+  Textarea,
+} from '../../components/ui'
 import type { WeddingOutletContext } from '../../layouts/WeddingLayout'
 import { listStaff } from '../crm/service'
 import {
@@ -56,26 +73,16 @@ function getIstDateKey(isoDateTime: string): string {
 
 function getPunctuality(award: Award, checkin: Checkin | undefined, nowMs: number): PunctualityState {
   if (checkin) {
-    if (!award.expected_arrival_at) {
-      return { kind: 'arrived', label: 'Arrived' }
-    }
+    if (!award.expected_arrival_at) return { kind: 'arrived', label: 'Arrived' }
     const diffMin = Math.round(
       (new Date(checkin.arrived_at).getTime() - new Date(award.expected_arrival_at).getTime()) / 60000,
     )
-    if (diffMin <= 0) {
-      return { kind: 'arrived_on_time', label: 'Arrived on time' }
-    }
+    if (diffMin <= 0) return { kind: 'arrived_on_time', label: 'Arrived on time' }
     return { kind: 'arrived_late', label: `Arrived late (+${diffMin}m)` }
   }
-
-  if (!award.expected_arrival_at) {
-    return { kind: 'unscheduled', label: 'Unscheduled' }
-  }
-
+  if (!award.expected_arrival_at) return { kind: 'unscheduled', label: 'Unscheduled' }
   const diffMin = Math.round((nowMs - new Date(award.expected_arrival_at).getTime()) / 60000)
-  if (diffMin > 0) {
-    return { kind: 'late', label: `LATE (+${diffMin}m overdue)` }
-  }
+  if (diffMin > 0) return { kind: 'late', label: `LATE (+${diffMin}m overdue)` }
   return { kind: 'expected', label: 'Expected' }
 }
 
@@ -97,10 +104,8 @@ export default function LivePage() {
   const [lastSyncedAt, setLastSyncedAt] = useState<string>('')
   const [autoPoll, setAutoPoll] = useState(true)
 
-  // Day filter
   const [dayFilter, setDayFilter] = useState<string>('all')
 
-  // Timeline event form state
   const [editingEventId, setEditingEventId] = useState<UUID | null>(null)
   const [evTitle, setEvTitle] = useState('')
   const [evLocation, setEvLocation] = useState('')
@@ -111,11 +116,9 @@ export default function LivePage() {
   const [evNotes, setEvNotes] = useState('')
   const [savingEvent, setSavingEvent] = useState(false)
 
-  // Expected arrival editor map
   const [arrivalDrafts, setArrivalDrafts] = useState<Record<string, string>>({})
   const [busyAwardId, setBusyAwardId] = useState<UUID | null>(null)
 
-  // Incident form & filter state
   const [incidentFilter, setIncidentFilter] = useState<'active' | 'all' | 'resolved'>('all')
   const [editingIncidentId, setEditingIncidentId] = useState<UUID | null>(null)
   const [incAwardId, setIncAwardId] = useState<string>('')
@@ -177,7 +180,6 @@ export default function LivePage() {
     void loadAll()
   }, [loadAll])
 
-  // 15-second live polling per ARCHITECTURE.md
   useEffect(() => {
     if (!autoPoll) return
     const timer = window.setInterval(() => {
@@ -194,30 +196,28 @@ export default function LivePage() {
 
   const nowMs = Date.now()
 
-  const dayTabs = useMemo(() => {
-    const keys = Array.from(new Set(timeline.map((ev) => getIstDateKey(ev.scheduled_at)))).sort()
-    return keys
-  }, [timeline])
+  const dayTabs = useMemo(
+    () => Array.from(new Set(timeline.map((ev) => getIstDateKey(ev.scheduled_at)))).sort(),
+    [timeline],
+  )
 
   const filteredTimeline = useMemo(() => {
     if (dayFilter === 'all') return timeline
     return timeline.filter((ev) => getIstDateKey(ev.scheduled_at) === dayFilter)
   }, [timeline, dayFilter])
 
-  const filteredIncidents = useMemo(() => {
-    return incidents.filter((inc) => {
-      if (incidentFilter === 'active') return inc.status !== 'resolved'
-      if (incidentFilter === 'resolved') return inc.status === 'resolved'
-      return true
-    })
-  }, [incidents, incidentFilter])
+  const filteredIncidents = useMemo(
+    () =>
+      incidents.filter((inc) => {
+        if (incidentFilter === 'active') return inc.status !== 'resolved'
+        if (incidentFilter === 'resolved') return inc.status === 'resolved'
+        return true
+      }),
+    [incidents, incidentFilter],
+  )
 
   const lateCount = useMemo(
-    () =>
-      awards.filter((a) => {
-        const p = getPunctuality(a, checkinByAward.get(a.id), nowMs)
-        return p.kind === 'late'
-      }).length,
+    () => awards.filter((a) => getPunctuality(a, checkinByAward.get(a.id), nowMs).kind === 'late').length,
     [awards, checkinByAward, nowMs],
   )
 
@@ -386,179 +386,159 @@ export default function LivePage() {
     }
   }
 
-  if (loading) {
-    return (
-      <section className="card">
-        <p>Loading live wedding operations…</p>
-      </section>
-    )
-  }
-
+  if (loading) return <LoadingSkeleton rows={5} label="Loading live operations" />
   if (loadError) {
     return (
-      <section className="card space-y-3">
-        <p role="alert" className="text-red-700">{loadError}</p>
-        <button type="button" onClick={() => { setLoading(true); void loadAll() }}>
-          Retry
-        </button>
-      </section>
+      <ErrorState
+        message={loadError}
+        onRetry={() => {
+          setLoading(true)
+          void loadAll()
+        }}
+      />
     )
   }
 
   return (
     <section className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1>Live event operations</h1>
-          <p className="text-sm opacity-75">
+          <h2 className="font-editorial text-2xl font-semibold text-[#29211C]">Live Event Command</h2>
+          <p className="text-sm text-[#615349]">
             Multi-day run sheet, vendor arrival tracking, automatic late detection, and incident resolution.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-xs">
-          <label className="inline-flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-[#615349]">
+          <label className="inline-flex items-center gap-1.5 font-medium text-[#29211C]">
             <input
               type="checkbox"
               checked={autoPoll}
               onChange={(e) => setAutoPoll(e.target.checked)}
+              className="h-4 w-4 accent-[#6F4E37]"
             />
             15s live refresh
           </label>
-          <button type="button" onClick={() => void loadAll()} className="inline-flex items-center gap-1.5">
-            <RefreshCw size={14} /> Refresh
-          </button>
-          {lastSyncedAt && (
-            <span className="opacity-70">Synced {formatDateTimeIST(lastSyncedAt)}</span>
-          )}
-        </div>
-      </header>
-
-      {!weddingConfirmed && (
-        <div role="status" className="card border-amber-600/30 bg-amber-50/70 text-sm">
-          Wedding is currently <strong>{outlet?.wedding.status}</strong>. You can draft the multi-day run sheet now;
-          live vendor check-ins unlock once the wedding is confirmed.{' '}
-          <Link to={`/weddings/${weddingId}`}>Go to confirmation →</Link>
-        </div>
-      )}
-
-      {/* Live KPI Strip */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="card">
-          <div className="text-xs uppercase opacity-70">Schedule events</div>
-          <div className="mt-1 text-2xl font-semibold">{timeline.length}</div>
-          <p className="text-xs opacity-75">
-            {timeline.filter((e) => e.status === 'done').length} done ·{' '}
-            {timeline.filter((e) => e.status === 'delayed').length} delayed
-          </p>
-        </div>
-        <div className="card">
-          <div className="text-xs uppercase opacity-70">Vendor arrivals</div>
-          <div className="mt-1 text-2xl font-semibold">
-            {checkins.length} / {awards.length}
-          </div>
-          <p className="text-xs opacity-75">Checked in on site</p>
-        </div>
-        <div className={`card ${lateCount > 0 ? 'border-red-700/40 bg-red-50/60' : ''}`}>
-          <div className="text-xs uppercase opacity-70">Late vendors</div>
-          <div className={`mt-1 text-2xl font-semibold ${lateCount > 0 ? 'text-red-800' : ''}`}>
-            {lateCount}
-          </div>
-          <p className="text-xs opacity-75">Expected time passed without check-in</p>
-        </div>
-        <div className={`card ${openIncidentCount > 0 ? 'border-amber-700/40 bg-amber-50/60' : ''}`}>
-          <div className="text-xs uppercase opacity-70">Open incidents</div>
-          <div className="mt-1 text-2xl font-semibold">{openIncidentCount}</div>
-          <p className="text-xs opacity-75">{incidents.length} total logged</p>
+          <Button variant="secondary" size="sm" onClick={() => void loadAll()}>
+            <RefreshCw size={13} /> Refresh
+          </Button>
+          {lastSyncedAt && <span>Synced {formatDateTimeIST(lastSyncedAt)}</span>}
         </div>
       </div>
 
-      {actionError && <p role="alert" className="card border-red-700/30 bg-red-50 text-sm text-red-800">{actionError}</p>}
-      {actionStatus && <p role="status" className="card border-emerald-700/30 bg-emerald-50 text-sm text-emerald-900">{actionStatus}</p>}
+      {!weddingConfirmed && (
+        <AlertBanner tone="warning">
+          Wedding is currently <strong>{outlet?.wedding.status}</strong>. You can draft the multi-day run sheet now;
+          live vendor check-ins unlock once the wedding is confirmed.{' '}
+          <Link to={`/weddings/${weddingId}`} className="font-semibold text-[#6F4E37] underline">
+            Go to confirmation →
+          </Link>
+        </AlertBanner>
+      )}
 
-      {/* Multi-day timeline + Vendor Arrivals */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          label="Schedule Events"
+          value={timeline.length}
+          subtext={`${timeline.filter((e) => e.status === 'done').length} done · ${timeline.filter((e) => e.status === 'delayed').length} delayed`}
+        />
+        <StatCard
+          label="Vendor Arrivals"
+          value={`${checkins.length} / ${awards.length}`}
+          subtext="Checked in on site"
+        />
+        <StatCard
+          label="Late Vendors"
+          value={lateCount}
+          tone={lateCount > 0 ? 'alert' : 'default'}
+          subtext="Expected time passed without check-in"
+        />
+        <StatCard
+          label="Open Incidents"
+          value={openIncidentCount}
+          tone={openIncidentCount > 0 ? 'lavender' : 'default'}
+          subtext={`${incidents.length} total logged`}
+        />
+      </div>
+
+      {actionError && <AlertBanner tone="danger">{actionError}</AlertBanner>}
+      {actionStatus && <AlertBanner tone="success">{actionStatus}</AlertBanner>}
+
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Multi-day Run Sheet */}
-        <article className="card space-y-4">
+        <Card className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2>Multi-day schedule</h2>
+            <CardHeader title="Multi-Day Schedule" />
             {dayTabs.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 text-xs">
-                <button
-                  type="button"
+              <div className="flex flex-wrap gap-1.5">
+                <Button
+                  size="sm"
+                  variant={dayFilter === 'all' ? 'primary' : 'secondary'}
                   onClick={() => setDayFilter('all')}
-                  className={dayFilter === 'all' ? '' : 'opacity-70'}
                 >
                   All days
-                </button>
+                </Button>
                 {dayTabs.map((day, i) => (
-                  <button
-                    type="button"
+                  <Button
                     key={day}
+                    size="sm"
+                    variant={dayFilter === day ? 'primary' : 'secondary'}
                     onClick={() => setDayFilter(day)}
-                    className={dayFilter === day ? '' : 'opacity-70'}
                   >
                     Day {i + 1} ({formatDateIST(day)})
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
           </div>
 
           {filteredTimeline.length === 0 ? (
-            <p className="text-sm opacity-75">No events scheduled yet. Add events below.</p>
+            <EmptyState
+              title="No events scheduled yet"
+              description="Add schedule events below to build the multi-day wedding run sheet."
+            />
           ) : (
-            <div className="divide-y">
+            <div className="divide-y divide-[#E5E4E2]">
               {filteredTimeline.map((ev) => {
-                const isOverdue =
-                  ev.status === 'planned' && new Date(ev.scheduled_at).getTime() < nowMs
+                const isOverdue = ev.status === 'planned' && new Date(ev.scheduled_at).getTime() < nowMs
                 return (
-                  <div key={ev.id} className="py-3 space-y-2">
+                  <div key={ev.id} className="py-3.5 space-y-2">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
-                        <div className="text-xs opacity-75">
+                        <div className="text-xs text-[#615349]">
                           {formatDateTimeIST(ev.scheduled_at)} · {ev.location}
                         </div>
-                        <div className="font-semibold">{ev.title}</div>
-                        <div className="text-xs opacity-80">
+                        <div className="font-semibold text-[#29211C]">{ev.title}</div>
+                        <div className="text-xs text-[#615349]">
                           Owner: {staffById.get(ev.owner_id) ?? 'Staff'}
                           {ev.actual_at ? ` · Actual: ${formatDateTimeIST(ev.actual_at)}` : ''}
                         </div>
                       </div>
-                      <span
-                        className={`rounded px-2 py-0.5 text-xs font-medium uppercase ${
-                          ev.status === 'done'
-                            ? 'bg-emerald-100 text-emerald-900'
-                            : ev.status === 'running'
-                              ? 'bg-sky-100 text-sky-900'
-                              : ev.status === 'delayed' || isOverdue
-                                ? 'bg-red-100 text-red-900'
-                                : 'bg-stone-100 text-stone-700'
-                        }`}
-                      >
+                      <Badge tone={isOverdue ? 'danger' : statusTone(ev.status)}>
                         {isOverdue ? 'overdue' : ev.status}
-                      </span>
+                      </Badge>
                     </div>
 
-                    {ev.notes && <p className="text-xs opacity-80">{ev.notes}</p>}
+                    {ev.notes && <p className="text-xs text-[#615349]">{ev.notes}</p>}
 
-                    <div className="flex flex-wrap gap-2 text-xs">
+                    <div className="flex flex-wrap gap-1.5">
                       {ev.status !== 'running' && ev.status !== 'done' && (
-                        <button type="button" onClick={() => void handleQuickEventStatus(ev, 'running')}>
+                        <Button variant="lavender" size="sm" onClick={() => void handleQuickEventStatus(ev, 'running')}>
                           Start
-                        </button>
+                        </Button>
                       )}
                       {ev.status !== 'done' && (
-                        <button type="button" onClick={() => void handleQuickEventStatus(ev, 'done')}>
+                        <Button size="sm" onClick={() => void handleQuickEventStatus(ev, 'done')}>
                           Mark done
-                        </button>
+                        </Button>
                       )}
                       {ev.status !== 'delayed' && ev.status !== 'done' && (
-                        <button type="button" onClick={() => void handleQuickEventStatus(ev, 'delayed')}>
+                        <Button variant="danger" size="sm" onClick={() => void handleQuickEventStatus(ev, 'delayed')}>
                           Mark delayed
-                        </button>
+                        </Button>
                       )}
-                      <button type="button" onClick={() => startEditEvent(ev)}>
+                      <Button variant="secondary" size="sm" onClick={() => startEditEvent(ev)}>
                         Edit
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 )
@@ -566,57 +546,55 @@ export default function LivePage() {
             </div>
           )}
 
-          {/* Add / Edit Timeline Event */}
-          <form className="grid gap-3 border-t pt-4 sm:grid-cols-2" onSubmit={handleSaveEvent}>
+          <form className="grid gap-3 border-t border-[#E5E4E2] pt-4 sm:grid-cols-2" onSubmit={handleSaveEvent}>
             <div className="col-span-full flex items-center justify-between gap-2">
-              <h3 className="text-base">{editingEventId ? 'Edit schedule event' : 'Add schedule event'}</h3>
+              <h3 className="font-editorial text-lg font-semibold">
+                {editingEventId ? 'Edit schedule event' : 'Add schedule event'}
+              </h3>
               {editingEventId && (
-                <button type="button" onClick={resetEventForm}>Cancel edit</button>
+                <Button variant="ghost" size="sm" onClick={resetEventForm}>
+                  Cancel edit
+                </Button>
               )}
             </div>
 
-            <label>
-              Event title *
-              <input
+            <Field label="Event title *">
+              <Input
                 required
                 value={evTitle}
                 onChange={(e) => setEvTitle(e.target.value)}
                 placeholder="e.g. Baraat & DJ Soundcheck"
               />
-            </label>
+            </Field>
 
-            <label>
-              Location / venue zone *
-              <input
+            <Field label="Location / venue zone *">
+              <Input
                 required
                 value={evLocation}
                 onChange={(e) => setEvLocation(e.target.value)}
                 placeholder="e.g. Amber Courtyard"
               />
-            </label>
+            </Field>
 
-            <label>
-              Scheduled time (IST) *
-              <input
+            <Field label="Scheduled time (IST) *">
+              <Input
                 required
                 type="datetime-local"
                 value={evScheduledLocal}
                 onChange={(e) => setEvScheduledLocal(e.target.value)}
               />
-            </label>
+            </Field>
 
-            <label>
-              Responsible planner *
-              <select required value={evOwnerId} onChange={(e) => setEvOwnerId(e.target.value)}>
+            <Field label="Responsible planner *">
+              <Select required value={evOwnerId} onChange={(e) => setEvOwnerId(e.target.value)}>
                 {staffList.map((s) => (
                   <option key={s.id} value={s.id}>{s.display_name}</option>
                 ))}
-              </select>
-            </label>
+              </Select>
+            </Field>
 
-            <label>
-              Status
-              <select
+            <Field label="Status">
+              <Select
                 value={evStatus}
                 onChange={(e) => setEvStatus(e.target.value as TimelineEvent['status'])}
               >
@@ -624,46 +602,49 @@ export default function LivePage() {
                 <option value="running">Running</option>
                 <option value="done">Done</option>
                 <option value="delayed">Delayed</option>
-              </select>
-            </label>
+              </Select>
+            </Field>
 
-            <label>
-              Actual time (IST, optional)
-              <input
+            <Field label="Actual time (IST, optional)">
+              <Input
                 type="datetime-local"
                 value={evActualLocal}
                 onChange={(e) => setEvActualLocal(e.target.value)}
               />
-            </label>
+            </Field>
 
-            <label className="sm:col-span-2">
-              Notes
-              <input
+            <Field label="Notes" className="sm:col-span-2">
+              <Input
                 value={evNotes}
                 onChange={(e) => setEvNotes(e.target.value)}
                 placeholder="Cues, technical requirements, standby notes…"
               />
-            </label>
+            </Field>
 
             <div className="col-span-full">
-              <button type="submit" disabled={savingEvent}>
+              <Button type="submit" disabled={savingEvent}>
                 {savingEvent ? 'Saving…' : editingEventId ? 'Update event' : 'Add event'}
-              </button>
+              </Button>
             </div>
           </form>
-        </article>
+        </Card>
 
         {/* Vendor Arrivals & Late Detection */}
-        <article className="card space-y-4">
-          <h2>Vendor arrivals & check-ins</h2>
+        <Card className="space-y-4">
+          <CardHeader title="Vendor Arrivals & Check-Ins" subtitle="Server-timestamped check-ins with automatic late detection" />
 
           {awards.length === 0 ? (
-            <p className="text-sm opacity-75">
-              No awarded vendors yet. Select a winning quotation in{' '}
-              <Link to={`/weddings/${weddingId}/vendors`}>Vendor sourcing →</Link>
-            </p>
+            <EmptyState
+              title="No awarded vendors yet"
+              description="Select a winning quotation in Vendors to track arrival punctuality here."
+              action={
+                <Link to={`/weddings/${weddingId}/vendors`} className="text-sm font-semibold text-[#6F4E37] no-underline hover:underline">
+                  Open Vendor sourcing →
+                </Link>
+              }
+            />
           ) : (
-            <div className="divide-y">
+            <div className="divide-y divide-[#E5E4E2]">
               {awards.map((award) => {
                 const slot = slotById.get(award.slot_id)
                 const quote = quoteById.get(award.quote_id)
@@ -673,36 +654,32 @@ export default function LivePage() {
                 const isBusy = busyAwardId === award.id
 
                 return (
-                  <div key={award.id} className="py-3 space-y-2">
+                  <div key={award.id} className="py-3.5 space-y-2">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
-                        <div className="text-xs uppercase opacity-70">{slot?.label ?? 'Vendor slot'}</div>
-                        <div className="font-semibold">
-                          {vendor?.name ?? 'Awarded vendor'} ·{' '}
-                          <span className="font-normal text-sm">{formatINR(award.agreed_paise)}</span>
+                        <div className="text-[11px] font-semibold uppercase tracking-wide text-[#615349]">
+                          {slot?.label ?? 'Vendor slot'}
                         </div>
-                        {vendor?.phone && <div className="text-xs opacity-75">{vendor.phone}</div>}
+                        <div className="font-semibold text-[#29211C]">
+                          {vendor?.name ?? 'Awarded vendor'} ·{' '}
+                          <span className="font-normal text-sm tabular-nums">{formatINR(award.agreed_paise)}</span>
+                        </div>
+                        {vendor?.phone && <div className="text-xs text-[#615349]">{vendor.phone}</div>}
                       </div>
 
-                      <span
-                        className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium ${
-                          punctuality.kind === 'arrived_on_time' || punctuality.kind === 'arrived'
-                            ? 'bg-emerald-100 text-emerald-900'
-                            : punctuality.kind === 'arrived_late'
-                              ? 'bg-amber-100 text-amber-900'
-                              : punctuality.kind === 'late'
-                                ? 'bg-red-100 text-red-900'
-                                : punctuality.kind === 'expected'
-                                  ? 'bg-sky-100 text-sky-900'
-                                  : 'bg-stone-100 text-stone-700'
-                        }`}
-                      >
-                        {punctuality.kind === 'late' ? <AlertTriangle size={12} /> : punctuality.kind.startsWith('arrived') ? <CheckCircle2 size={12} /> : <Clock size={12} />}
+                      <Badge tone={statusTone(punctuality.kind)}>
+                        {punctuality.kind === 'late' ? (
+                          <AlertTriangle size={12} />
+                        ) : punctuality.kind.startsWith('arrived') ? (
+                          <CheckCircle2 size={12} />
+                        ) : (
+                          <Clock size={12} />
+                        )}
                         {punctuality.label}
-                      </span>
+                      </Badge>
                     </div>
 
-                    <div className="text-xs opacity-80 space-y-0.5">
+                    <div className="text-xs text-[#615349] space-y-0.5">
                       <div>Expected arrival: {formatDateTimeIST(award.expected_arrival_at)}</div>
                       {checkin && (
                         <div>
@@ -713,9 +690,8 @@ export default function LivePage() {
                     </div>
 
                     <div className="flex flex-wrap items-end gap-2 pt-1">
-                      <label className="text-xs">
-                        Scheduled arrival (IST)
-                        <input
+                      <Field label="Scheduled arrival (IST)" className="min-w-[200px]">
+                        <Input
                           type="datetime-local"
                           disabled={isBusy}
                           value={arrivalDrafts[award.id] ?? ''}
@@ -723,23 +699,24 @@ export default function LivePage() {
                             setArrivalDrafts((prev) => ({ ...prev, [award.id]: e.target.value }))
                           }
                         />
-                      </label>
-                      <button
-                        type="button"
+                      </Field>
+                      <Button
+                        variant="secondary"
+                        size="sm"
                         disabled={isBusy}
                         onClick={() => void handleSaveExpectedArrival(award.id)}
                       >
                         Set arrival time
-                      </button>
+                      </Button>
 
                       {!checkin && (
-                        <button
-                          type="button"
+                        <Button
+                          size="sm"
                           disabled={isBusy || !weddingConfirmed}
                           onClick={() => void handleCheckIn(award.id)}
                         >
                           {isBusy ? 'Checking in…' : 'Check in vendor'}
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </div>
@@ -747,128 +724,95 @@ export default function LivePage() {
               })}
             </div>
           )}
-        </article>
+        </Card>
       </div>
 
-      {/* Incident Reporting & Resolution */}
-      <article className="card space-y-4">
+      {/* Incident Board */}
+      <Card className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2>Incident board</h2>
-            <p className="text-xs opacity-75">Log live escalations with priority, owner, and resolution.</p>
-          </div>
-          <div className="flex gap-2 text-xs">
+          <CardHeader
+            title="Incident Board"
+            subtitle="Log live escalations with priority, owner, and resolution"
+          />
+          <div className="flex gap-1.5">
             {(['all', 'active', 'resolved'] as const).map((mode) => (
-              <button
+              <Button
                 key={mode}
-                type="button"
+                size="sm"
+                variant={incidentFilter === mode ? 'primary' : 'secondary'}
                 onClick={() => setIncidentFilter(mode)}
-                className={incidentFilter === mode ? '' : 'opacity-70'}
               >
                 {mode === 'all' ? 'All' : mode === 'active' ? 'Open / Active' : 'Resolved'}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
 
         {filteredIncidents.length === 0 ? (
-          <p className="text-sm opacity-75">No incidents in this view.</p>
+          <EmptyState
+            title="No incidents in this view"
+            description="All operations are clear, or adjust your filter above."
+          />
         ) : (
-          <div className="overflow-x-auto">
-            <table>
-              <thead>
-                <tr>
-                  <th>Priority</th>
-                  <th>Incident</th>
-                  <th>Vendor / Slot</th>
-                  <th>Owner</th>
-                  <th>Status & resolution</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredIncidents.map((inc) => {
-                  const award = inc.award_id ? awards.find((a) => a.id === inc.award_id) : undefined
-                  const slot = award ? slotById.get(award.slot_id) : undefined
-                  const quote = award ? quoteById.get(award.quote_id) : undefined
-                  const vendor = quote ? vendorById.get(quote.vendor_id) : undefined
+          <DataTable headers={['Priority', 'Incident', 'Vendor / Slot', 'Owner', 'Status & Resolution', 'Action']}>
+            {filteredIncidents.map((inc) => {
+              const award = inc.award_id ? awards.find((a) => a.id === inc.award_id) : undefined
+              const slot = award ? slotById.get(award.slot_id) : undefined
+              const quote = award ? quoteById.get(award.quote_id) : undefined
+              const vendor = quote ? vendorById.get(quote.vendor_id) : undefined
 
-                  return (
-                    <tr key={inc.id}>
-                      <td>
-                        <span
-                          className={`rounded px-2 py-0.5 text-xs font-medium uppercase ${
-                            inc.priority === 'critical'
-                              ? 'bg-red-100 text-red-900'
-                              : inc.priority === 'high'
-                                ? 'bg-amber-100 text-amber-900'
-                                : inc.priority === 'medium'
-                                  ? 'bg-sky-100 text-sky-900'
-                                  : 'bg-stone-100 text-stone-700'
-                          }`}
-                        >
-                          {inc.priority}
-                        </span>
-                      </td>
-                      <td>
-                        <div className="font-medium">{inc.title}</div>
-                        <div className="text-xs opacity-80">{inc.detail}</div>
-                        <div className="text-[11px] opacity-60">{formatDateTimeIST(inc.created_at)}</div>
-                      </td>
-                      <td className="text-sm">
-                        {vendor ? `${vendor.name} (${slot?.label ?? ''})` : 'General / Operations'}
-                      </td>
-                      <td className="text-sm">{staffById.get(inc.owner_id) ?? 'Staff'}</td>
-                      <td className="text-sm">
-                        <span
-                          className={`rounded px-2 py-0.5 text-xs font-medium uppercase ${
-                            inc.status === 'resolved'
-                              ? 'bg-emerald-100 text-emerald-900'
-                              : inc.status === 'in_progress'
-                                ? 'bg-sky-100 text-sky-900'
-                                : 'bg-red-100 text-red-900'
-                          }`}
-                        >
-                          {inc.status.replace('_', ' ')}
-                        </span>
-                        {inc.resolution && (
-                          <div className="mt-1 text-xs opacity-85">{inc.resolution}</div>
-                        )}
-                      </td>
-                      <td>
-                        <button type="button" onClick={() => startEditIncident(inc)}>
-                          {inc.status === 'resolved' ? 'View / Edit' : 'Update / Resolve'}
-                        </button>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+              return (
+                <tr key={inc.id} className="hover:bg-[#FAF9F7]">
+                  <td className="px-4 py-3">
+                    <Badge tone={statusTone(inc.priority)}>{inc.priority}</Badge>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="font-medium text-[#29211C]">{inc.title}</div>
+                    <div className="text-xs text-[#615349]">{inc.detail}</div>
+                    <div className="text-[11px] text-[#7D6E64]">{formatDateTimeIST(inc.created_at)}</div>
+                  </td>
+                  <td className="px-4 py-3 text-sm">
+                    {vendor ? `${vendor.name} (${slot?.label ?? ''})` : 'General / Operations'}
+                  </td>
+                  <td className="px-4 py-3 text-sm">{staffById.get(inc.owner_id) ?? 'Staff'}</td>
+                  <td className="px-4 py-3 text-sm">
+                    <Badge tone={statusTone(inc.status)}>{inc.status.replace('_', ' ')}</Badge>
+                    {inc.resolution && <div className="mt-1 text-xs text-[#615349]">{inc.resolution}</div>}
+                  </td>
+                  <td className="px-4 py-3">
+                    <Button variant="secondary" size="sm" onClick={() => startEditIncident(inc)}>
+                      {inc.status === 'resolved' ? 'View / Edit' : 'Update / Resolve'}
+                    </Button>
+                  </td>
+                </tr>
+              )
+            })}
+          </DataTable>
         )}
 
-        <form className="grid gap-4 border-t pt-4 sm:grid-cols-2" onSubmit={handleSaveIncident}>
+        <form className="grid gap-4 border-t border-[#E5E4E2] pt-4 sm:grid-cols-2" onSubmit={handleSaveIncident}>
           <div className="col-span-full flex items-center justify-between gap-2">
-            <h3>{editingIncidentId ? 'Update / resolve incident' : 'Report new incident'}</h3>
+            <h3 className="font-editorial text-lg font-semibold">
+              {editingIncidentId ? 'Update / resolve incident' : 'Report new incident'}
+            </h3>
             {editingIncidentId && (
-              <button type="button" onClick={resetIncidentForm}>Cancel edit</button>
+              <Button variant="ghost" size="sm" onClick={resetIncidentForm}>
+                Cancel edit
+              </Button>
             )}
           </div>
 
-          <label>
-            Incident title *
-            <input
+          <Field label="Incident title *">
+            <Input
               required
               value={incTitle}
               onChange={(e) => setIncTitle(e.target.value)}
               placeholder="e.g. DJ setup delayed at courtyard"
             />
-          </label>
+          </Field>
 
-          <label>
-            Linked awarded vendor (optional{editingIncidentId ? ', locked on edit' : ''})
-            <select
+          <Field label={`Linked awarded vendor (optional${editingIncidentId ? ', locked on edit' : ''})`}>
+            <Select
               disabled={Boolean(editingIncidentId)}
               value={incAwardId}
               onChange={(e) => setIncAwardId(e.target.value)}
@@ -884,74 +828,63 @@ export default function LivePage() {
                   </option>
                 )
               })}
-            </select>
-          </label>
+            </Select>
+          </Field>
 
-          <label>
-            Priority *
-            <select
-              value={incPriority}
-              onChange={(e) => setIncPriority(e.target.value as Incident['priority'])}
-            >
+          <Field label="Priority *">
+            <Select value={incPriority} onChange={(e) => setIncPriority(e.target.value as Incident['priority'])}>
               <option value="low">Low</option>
               <option value="medium">Medium</option>
               <option value="high">High</option>
               <option value="critical">Critical</option>
-            </select>
-          </label>
+            </Select>
+          </Field>
 
-          <label>
-            Responsible planner *
-            <select required value={incOwnerId} onChange={(e) => setIncOwnerId(e.target.value)}>
+          <Field label="Responsible planner *">
+            <Select required value={incOwnerId} onChange={(e) => setIncOwnerId(e.target.value)}>
               {staffList.map((s) => (
                 <option key={s.id} value={s.id}>{s.display_name}</option>
               ))}
-            </select>
-          </label>
+            </Select>
+          </Field>
 
-          <label>
-            Status *
-            <select
-              value={incStatus}
-              onChange={(e) => setIncStatus(e.target.value as Incident['status'])}
-            >
+          <Field label="Status *">
+            <Select value={incStatus} onChange={(e) => setIncStatus(e.target.value as Incident['status'])}>
               <option value="open">Open</option>
               <option value="in_progress">In progress</option>
               <option value="resolved">Resolved</option>
-            </select>
-          </label>
+            </Select>
+          </Field>
 
-          <label className="sm:col-span-2">
-            Detail *
-            <textarea
+          <Field label="Detail *" className="sm:col-span-2">
+            <Textarea
               required
               rows={2}
               value={incDetail}
               onChange={(e) => setIncDetail(e.target.value)}
               placeholder="Describe impact, location, and immediate escalation need…"
             />
-          </label>
+          </Field>
 
           {incStatus === 'resolved' && (
-            <label className="sm:col-span-2">
-              Resolution summary *
-              <textarea
+            <Field label="Resolution summary *" className="sm:col-span-2">
+              <Textarea
                 required
                 rows={2}
                 value={incResolution}
                 onChange={(e) => setIncResolution(e.target.value)}
                 placeholder="How was the issue resolved and verified?"
               />
-            </label>
+            </Field>
           )}
 
           <div className="col-span-full">
-            <button type="submit" disabled={savingIncident}>
+            <Button type="submit" disabled={savingIncident}>
               {savingIncident ? 'Saving…' : editingIncidentId ? 'Save incident update' : 'Log incident'}
-            </button>
+            </Button>
           </div>
         </form>
-      </article>
+      </Card>
     </section>
   )
 }
