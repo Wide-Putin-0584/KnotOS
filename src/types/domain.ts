@@ -58,3 +58,5 @@ export type WorkLogInput = Pick<WorkLog, 'staff_id' | 'work_date' | 'minutes' | 
 
 // Database JSONB quotation items are normalized to this domain shape at service boundaries.
 export type DatabaseJson = Json
+
+export type GuestInput = Pick<Guest,'name'|'party_size'|'side'|'category'> & Partial<Pick<Guest,'phone'|'email'|'meal_preference'|'notes'>>

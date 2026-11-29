@@ -1,7 +1,10 @@
+import {useEffect,useState,type FormEvent} from 'react'
 import {useParams} from 'react-router-dom'
-import {useDemo} from '../../lib/demo'
+import type {GuestPublic} from '../../types/domain'
+import {getPublicGuest,submitRsvp} from './service'
 export default function RsvpPage(){
- const {token}=useParams(),{weddings,save}=useDemo(),w=weddings.find(x=>x.guests.some(g=>g.id===token)),g=w?.guests.find(x=>x.id===token)
- if(!w||!g)return <main>Invitation unavailable in this browser.</main>
- return <main className="card"><h1>{w.couple}</h1><p>{w.date} · {w.city}</p><h2>RSVP for {g.name}</h2><form onSubmit={e=>{e.preventDefault();const attending=Number(new FormData(e.currentTarget).get('count'));save({...w,guests:w.guests.map(x=>x.id===token?{...x,attending}:x)})}}><label>Number attending (0–{g.size})<input type="number" name="count" min="0" max={g.size} defaultValue={g.attending??g.size} required/></label><button>Save response</button></form>{g.attending!==null&&<p role="status">Response saved · {g.attending} attending</p>}</main>
+ const {token}=useParams(),[guest,setGuest]=useState<GuestPublic|null>(null),[error,setError]=useState(''),[success,setSuccess]=useState(false),[busy,setBusy]=useState(false),[response,setResponse]=useState<'accepted'|'declined'>('accepted')
+ useEffect(()=>{if(token)void getPublicGuest(token).then(g=>{setGuest(g);setResponse(g.rsvp==='declined'?'declined':'accepted')}).catch(()=>setError('This invitation is invalid or has expired. Please contact your host.'))},[token])
+ async function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();const d=new FormData(e.currentTarget);setBusy(true);setError('');try{await submitRsvp(token!,{rsvp:response,attending_count:response==='declined'?0:Number(d.get('count')),meal_preference:String(d.get('diet')??'')});setGuest(await getPublicGuest(token!));setSuccess(true)}catch{setError('Unable to save. Check attendance is within your invitation and try again.')}finally{setBusy(false)}}
+ return <main className="card"><h1>{guest?.couple_name??'Your invitation'}</h1>{error&&<p role="alert">{error}</p>}{guest?<><p>{guest.start_date} · {guest.venue}</p><h2>Welcome, {guest.name}</h2>{success&&<p role="status">Thank you. Your response is saved: {guest.rsvp}, {guest.attending_count} attending.</p>}<form onSubmit={submit}><label>Your response<select value={response} onChange={e=>{setResponse(e.target.value as typeof response);setSuccess(false)}}><option value="accepted">Accept with pleasure</option><option value="declined">Regretfully decline</option></select></label>{response==='accepted'&&<label>Number attending (maximum {guest.party_size})<input name="count" type="number" min="1" max={guest.party_size} defaultValue={guest.attending_count||guest.party_size} required/></label>}<label>Dietary requirements (optional)<textarea name="diet"/></label><button disabled={busy}>{busy?'Saving…':'Save response'}</button></form></>:!error&&<p>Loading invitation…</p>}</main>
 }

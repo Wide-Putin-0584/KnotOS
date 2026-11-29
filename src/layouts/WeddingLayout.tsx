@@ -65,6 +65,7 @@ export default function WeddingLayout() {
     { path: 'vendors', label: 'Vendors' },
     { path: 'live', label: 'Live' },
     { path: 'finance', label: 'Finance' },
+    { path: 'guests', label: 'Guests' },
   ]
 
   return (

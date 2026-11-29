@@ -45,7 +45,7 @@ export type AwardRow = { id: UUID; wedding_id: UUID; slot_id: UUID; quote_id: UU
 export type TimelineEventRow = { id: UUID; wedding_id: UUID; title: string; location: string; scheduled_at: Timestamp; owner_id: UUID; status: 'planned' | 'running' | 'done' | 'delayed'; actual_at: Timestamp | null; notes: string }
 export type CheckinRow = { id: UUID; wedding_id: UUID; award_id: UUID; arrived_at: Timestamp; recorded_by: UUID }
 export type IncidentRow = { id: UUID; wedding_id: UUID; award_id: UUID | null; title: string; detail: string; priority: 'low' | 'medium' | 'high' | 'critical'; status: 'open' | 'in_progress' | 'resolved'; owner_id: UUID; created_at: Timestamp; resolved_at: Timestamp | null; resolution: string | null }
-export type GuestRow = { id: UUID; wedding_id: UUID; name: string; phone: string | null; email: string | null; party_size: number; rsvp: 'pending' | 'accepted' | 'declined'; attending_count: number; side: 'bride' | 'groom' | 'other'; meal_preference: string | null; notes: string | null; token_hash: string | null }
+export type GuestRow = { category: 'family' | 'friends' | 'vip' | 'other'; id: UUID; wedding_id: UUID; name: string; phone: string | null; email: string | null; party_size: number; rsvp: 'pending' | 'accepted' | 'declined'; attending_count: number; side: 'bride' | 'groom' | 'other'; meal_preference: string | null; notes: string | null; token_hash: string | null }
 export type ExtraRow = { id: UUID; wedding_id: UUID; award_id: UUID | null; description: string; quantity: number; unit_cost_paise: Paise; unit_charge_paise: Paise; status: 'pending' | 'approved' | 'rejected'; approved_at: Timestamp | null; due_on: Date; created_at: Timestamp }
 export type InvoiceRow = { id: UUID; wedding_id: UUID; award_id: UUID; invoice_number: string; billed_base_paise: Paise; billed_extra_paise: Paise; status: 'draft' | 'approved'; due_on: Date; pdf_path: string | null; approved_at: Timestamp | null }
 export type PaymentRow = { id: UUID; wedding_id: UUID; kind: 'client_milestone' | 'client_extra' | 'vendor_advance' | 'vendor_settlement'; milestone_id: UUID | null; extra_id: UUID | null; award_id: UUID | null; amount_paise: Paise; reference: string; reference_norm: string; idempotency_key: UUID; paid_at: Timestamp; recorded_by: UUID }
@@ -74,6 +74,13 @@ export type Database = {
     }
     Views: Record<string, never>
     Functions: {
+      save_guest: { Args: { p_wedding_id: UUID; p_guest_id: UUID | null; p_input: Json }; Returns: GuestRow }
+      create_guest: { Args: { p_wedding_id: UUID; p_input: Json }; Returns: GuestRow }
+      delete_guest: { Args: { p_wedding_id: UUID; p_guest_id: UUID }; Returns: undefined }
+      issue_rsvp_link: { Args: { p_wedding_id: UUID; p_guest_id: UUID }; Returns: Json }
+      set_rsvp: { Args: { p_wedding_id: UUID; p_guest_id: UUID; p_input: Json }; Returns: GuestRow }
+      get_public_guest: { Args: { p_token: string }; Returns: Json }
+      submit_rsvp: { Args: { p_token: string; p_input: Json }; Returns: Json }
       is_staff: { Args: Record<PropertyKey, never>; Returns: boolean }
       create_enquiry: { Args: { p_input: Json }; Returns: WeddingRow }
       update_enquiry: { Args: { p_wedding_id: UUID; p_input: Json }; Returns: WeddingRow }

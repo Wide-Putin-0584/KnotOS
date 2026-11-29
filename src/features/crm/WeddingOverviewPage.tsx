@@ -1,3 +1,4 @@
+import GuestStats from '../guests/GuestStats'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useOutletContext, useParams } from 'react-router-dom'
 import {
@@ -291,6 +292,7 @@ export default function WeddingOverviewPage() {
 
   return (
     <section className="space-y-6">
+      {weddingId && <GuestStats weddingId={weddingId} />}
       <div className="card">
         <h2>Wedding brief</h2>
         <dl className="grid gap-4 sm:grid-cols-3">
@@ -513,6 +515,7 @@ export default function WeddingOverviewPage() {
 
         {!isConfirmedOrDone && !termsFrozen && (
           <>
+
             <label>
               Couple names *
               <input required value={coupleName} onChange={(e) => setCoupleName(e.target.value)} />

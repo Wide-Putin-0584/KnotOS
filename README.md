@@ -1,10 +1,6 @@
-# KnotOS local demo
+# KnotOS
 
-Run `npm install` and `npm run dev`, then open the Vite URL. Use `npm run build` for the production bundle. The demo starts with three fictional weddings and stores changes in this browser under `knotos.demo.v1`.
-
-Open **Wedding studio → New enquiry**, issue the agreement, and open its signing link in the same browser. Signing creates the 30-task checklist. The wedding tabs connect vendor selection, scheduling, check-ins, invoices, payments and guests. **Profitability** shows the portfolio totals. Aditi & Rohan has a signed agreement, a catering award, a booking receipt and competing floral quotes ready to demonstrate.
-
-The following setup notes describe the earlier Supabase backend for developers. The local prototype runs independently of that backend.
+React and Supabase wedding operations. M1, M2, M3 and guest functionality use the shared database. No browser-local business data fallback.
 
 ## Requirements and local setup
 
@@ -13,7 +9,7 @@ The following setup notes describe the earlier Supabase backend for developers. 
 
 1. Install dependencies: `npm install`.
 2. Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (Supabase anon/publishable key). These are public browser configuration values. Never set a service-role key in any `VITE_` variable or commit secrets.
-3. In Supabase **SQL Editor**, run `supabase/migrations/001_schema.sql`, then `supabase/migrations/002_core_rpcs.sql`, in that order. Both are initial-project migrations; don't rerun edited SQL over an already migrated shared database.
+3. In Supabase **SQL Editor**, run `supabase/migrations/001_schema.sql`, then migrations 002, 003, 004 and 005, in that order. Both are initial-project migrations; don't rerun edited SQL over an already migrated shared database.
 4. In **Authentication → Providers**, enable Email. In **Authentication → Users**, create each staff Auth account manually; self-registration is intentionally not provided.
 5. In **SQL Editor**, insert each approved account into `public.staff_profiles` using that Auth user's UUID:
 
@@ -25,7 +21,7 @@ The following setup notes describe the earlier Supabase backend for developers. 
    Use the same statement for each approved staff user. The role is an operational label; both roles have the same access. Do not create staff rows from the client.
 6. Run `npm run dev`, open the Vite URL and sign in with an initialized staff account.
 
-The first migration creates all 17 shared tables, constraints, staff RLS, and the private `wedding-docs` PDF bucket. The second creates M1 CRM/agreement/confirmation/completion RPCs. Applying the migrations has not been performed or runtime-validated from this repository environment.
+The first migration creates all 17 shared tables, constraints, staff RLS, and the private `wedding-docs` PDF bucket. The second creates M1 CRM/agreement/confirmation/completion RPCs. Migrations 001–005 are applied on the linked project; do not rerun them. Guest API and finance read RPC validation is recorded in docs/QA-M4.md.
 
 ## Commands
 
@@ -43,3 +39,11 @@ Start from the shared scaffold and branch before editing:
 - **M4:** `feat/ui-guests`; owns `src/layouts/`, shared UI components/styles, `src/features/guests/`, `supabase/migrations/005_guest_rpcs.sql`, `scripts/seed-guests.mjs`, and QA/demo docs. Replace the current minimal shell/tokens as needed while preserving route contracts; implement guest administration and public RSVP.
 
 Read `ARCHITECTURE.md` and `AGENTS.md` before work. Each contributor should run `npm run build`, commit focused owned-path changes, and send M1 their branch/commit, migration readiness, build result, and blockers. M1 reviews and applies migrations only in order: 001, 002, 003, 004, 005. Never use a service-role key in the browser or send credentials in source control/chat.
+
+## Guest functionality handoff
+
+See docs/FRONTEND-CONTRACT.md for routes, services and design ownership.
+Run `supabase db query --remote --file scripts/seed-guests.sql --yes` to add six fictional Aditi & Rohan households. Stable IDs preserve existing records and responses on repeat runs.
+Run `node scripts/test-guests.mjs` for live API validation. It reads ignored .env.local and .env.demo.local (DEMO_EMAIL/DEMO_PASSWORD), creates one disposable household, then deletes that test household. Never commit those credentials.
+Run `supabase db query --remote --file scripts/test-guests.sql --yes` for rollback-only database checks.
+Guest deletion invalidates the invitation permanently. Issuing a new link invalidates the old link. Invitations expire at wedding end in IST; completed weddings reject public responses.
