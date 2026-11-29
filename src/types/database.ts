@@ -86,6 +86,15 @@ export type Database = {
       save_quotation: { Args: { p_wedding_id: UUID; p_slot_id: UUID; p_input: Json }; Returns: QuotationRow }
       select_quotation: { Args: { p_wedding_id: UUID; p_slot_id: UUID; p_quote_id: UUID }; Returns: AwardRow }
       check_in_vendor: { Args: { p_wedding_id: UUID; p_award_id: UUID }; Returns: CheckinRow }
+      record_payment: { Args: { p_wedding_id: UUID; p_input: Json }; Returns: PaymentRow }
+      create_extra: { Args: { p_wedding_id: UUID; p_input: Json }; Returns: ExtraRow }
+      decide_extra: { Args: { p_wedding_id: UUID; p_extra_id: UUID; p_decision: string }; Returns: ExtraRow }
+      save_invoice: { Args: { p_wedding_id: UUID; p_input: Json }; Returns: InvoiceRow }
+      approve_invoice: { Args: { p_wedding_id: UUID; p_invoice_id: UUID }; Returns: InvoiceRow }
+      get_reconciliation: { Args: { p_wedding_id: UUID }; Returns: Json }
+      get_season: { Args: { p_from: Date; p_to: Date }; Returns: Json }
+      get_vendor_performance: { Args: { p_from: Date; p_to: Date }; Returns: Json }
+      get_upcoming: { Args: { p_days: number }; Returns: Json }
     }
     Enums: Record<string, never>
     CompositeTypes: Record<string, never>
