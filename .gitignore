@@ -3,11 +3,18 @@ node_modules/
 dist/
 .vite/
 *.tsbuildinfo
+coverage/
 
 # local environment files (commit only the example)
 .env
+.env*
 .env.*
 !.env.example
+
+# deployment & Supabase temp artifacts
+.vercel/
+supabase/.temp/
+*.log
 
 # editor and OS files
 .DS_Store
