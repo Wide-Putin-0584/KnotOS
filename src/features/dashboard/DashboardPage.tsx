@@ -53,17 +53,20 @@ export default function DashboardPage() {
   }, [reload])
 
   // Distinct per-wedding card photos mapped by couple name fragment or city.
-  // Any wedding not matching a key falls back to the floral arch.
+  // Real high-resolution editorial photography (Unsplash License):
+  // - Jaipur/Palace: Photo by Mufaddal Photowala on Unsplash
+  // - Udaipur/Lakeside: Photo by Pranav Panchal on Unsplash
+  // - Floral/Garden Mandap: Photo by Vidit Goswami on Unsplash
   const WEDDING_PHOTOS: Record<string, string> = {
-    'aditi': '/assets/wedding-aditi-rohan.jpg',
-    'rohan': '/assets/wedding-aditi-rohan.jpg',
-    'meera': '/assets/wedding-meera-arjun.jpg',
-    'arjun': '/assets/wedding-meera-arjun.jpg',
-    'tara': '/assets/wedding-tara-kabir.jpg',
-    'kabir': '/assets/wedding-tara-kabir.jpg',
-    'jaipur': '/assets/wedding-aditi-rohan.jpg',
-    'udaipur': '/assets/wedding-meera-arjun.jpg',
-    'delhi': '/assets/wedding-tara-kabir.jpg',
+    'aditi': '/assets/wedding-aditi-rohan.webp',
+    'rohan': '/assets/wedding-aditi-rohan.webp',
+    'meera': '/assets/wedding-meera-arjun.webp',
+    'arjun': '/assets/wedding-meera-arjun.webp',
+    'tara': '/assets/wedding-tara-kabir.webp',
+    'kabir': '/assets/wedding-tara-kabir.webp',
+    'jaipur': '/assets/wedding-aditi-rohan.webp',
+    'udaipur': '/assets/wedding-meera-arjun.webp',
+    'delhi': '/assets/wedding-tara-kabir.webp',
   }
 
   function weddingPhoto(coupleName: string, city?: string): string {
@@ -74,9 +77,9 @@ export default function DashboardPage() {
     // Cycle through the three photos by couple name hash so each card looks different
     const hash = Array.from(coupleName).reduce((acc, ch) => acc + ch.charCodeAt(0), 0)
     const photos = [
-      '/assets/wedding-aditi-rohan.jpg',
-      '/assets/wedding-meera-arjun.jpg',
-      '/assets/wedding-tara-kabir.jpg',
+      '/assets/wedding-aditi-rohan.webp',
+      '/assets/wedding-meera-arjun.webp',
+      '/assets/wedding-tara-kabir.webp',
     ]
     return photos[hash % 3]
   }
@@ -221,6 +224,8 @@ export default function DashboardPage() {
                   <img
                     src={weddingPhoto(w.couple_name, w.city)}
                     alt={w.couple_name}
+                    loading="lazy"
+                    decoding="async"
                     className="h-24 w-full shrink-0 rounded-xl object-cover object-center sm:h-20 sm:w-36"
                   />
                   <div className="min-w-0 flex-1 space-y-1">
